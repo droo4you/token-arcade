@@ -99,7 +99,7 @@ test("signed Privy bearer gates Passport and verified Cabinet scores across sign
     assert.equal(accepted.status, 200);
     assert.equal(accepted.body.verified, true);
     assert.equal(accepted.body.passport.playerId, passportId);
-    assert.equal(accepted.body.passport.bestScores["two-places@1.1.0:completion_time_level_1"], primaryMetric);
+    assert.equal(accepted.body.passport.bestScores["two-places@1.1.1:completion_time_level_1"], primaryMetric);
     assert.equal(accepted.body.passport.rankedRuns, 1);
     assert.equal((await request(origin, `/api/runs/${config.runId}/complete`, signed, result)).body.error.code, "RUN_CONSUMED");
     const board = await request(origin, "/api/leaderboards/two-places");
@@ -120,7 +120,7 @@ test("signed Privy bearer gates Passport and verified Cabinet scores across sign
     assert.equal(second.body.passport.playerId, passportId);
     assert.equal(second.body.passport.arcadeWallet, wallet);
     assert.equal(second.body.passport.rankedRuns, 1);
-    assert.equal(second.body.passport.bestScores["two-places@1.1.0:completion_time_level_1"], primaryMetric);
+    assert.equal(second.body.passport.bestScores["two-places@1.1.1:completion_time_level_1"], primaryMetric);
     assert.equal((await request(origin, "/api/leaderboards/two-places")).body.entries[0].playerId, passportId);
   } finally {
     if (server?.listening) await close(server);

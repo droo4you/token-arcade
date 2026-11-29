@@ -26,8 +26,8 @@ for (const id of ["skip-to-10k", "two-places", "coindle"]) test(`${id} rollout d
     store.saveRaid(raid); restart(); assert.deepEqual(store.getGame(id), legacy, "even an ended raid must finalize first");
     store.saveRaid({ ...raid, status: "closed", finalResult: { finalizedAt: new Date().toISOString(), entries: [] } }); restart();
     const upgraded = store.getGame(id)!;
-    assert.equal(upgraded.manifest.version, "1.1.0"); assert.equal(upgraded.manifest.adapterId, `${id}-v2`);
-    assert.equal(upgraded.manifest.entry?.url, `https://cart.example/${id}/v/1.1.0/`);
+    assert.equal(upgraded.manifest.version, id === "two-places" ? "1.1.1" : "1.1.0"); assert.equal(upgraded.manifest.adapterId, `${id}-v2`);
+    assert.equal(upgraded.manifest.entry?.url, `https://cart.example/${id}/v/${id === "two-places" ? "1.1.1" : "1.1.0"}/`);
     assert.equal(upgraded.status, "paused"); assert.deepEqual(upgraded.economy, legacy.economy);
     assert.deepEqual(store.getOrCreatePassport("saved-player"), passport);
     assert.equal(store.listAcceptedResults(id, "ranked")[0].result.primaryMetric, 123);

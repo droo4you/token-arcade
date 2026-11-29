@@ -122,6 +122,23 @@ export class ArcadeStore {
         }
         continue;
       }
+      // RC crate-trap maintenance release. Never switch a cabinet while an
+      // issued run or unsettled event still depends on its frozen simulation.
+      if (prior?.manifest.id === "two-places" && prior.manifest.version === "1.1.0") {
+        const entry = prior.manifest.entry;
+        if (prior.review?.approvedBy === "platform:legacy-import" && !prior.creatorId &&
+            prior.manifest.adapterId === "two-places-v2" && entry?.kind === "iframe" &&
+            new URL(entry.url).origin === entry.origin && new URL(entry.url).pathname === "/two-places/v/1.1.0/") {
+          const liveRun = (this.db.prepare("SELECT json FROM run_sessions WHERE game_id = ? AND consumed_at IS NULL").all(prior.manifest.id) as JsonRow[])
+            .some(row => { const expiry = Date.parse((JSON.parse(row.json) as GameRunConfig).expiresAt ?? ""); return !Number.isFinite(expiry) || expiry > Date.now(); });
+          const liveRaid = this.listRaids().some(raid => raid.gameId === prior.manifest.id && raid.status !== "settled" && raid.status !== "cancelled" &&
+            !(raid.status === "closed" && raid.finalResult && !raid.funding && !raid.entry && raid.reward.type === "none"));
+          if (!liveRun && !liveRaid) this.saveGame({ ...prior, manifest: { ...prior.manifest, version: "1.1.1",
+            entry: { ...entry, url: new URL("/two-places/v/1.1.1/", entry.origin).href } } });
+        }
+        // Preserve custom/creator cabinets. A later restart retries a drained import.
+        continue;
+      }
       // Reviewed Passport rollout for untouched platform imports. Preserve the
       // hosted origin and operator metadata, and never invalidate issued play.
       if (prior && ["skip-to-10k", "two-places", "coindle"].includes(prior.manifest.id) && prior.manifest.version === "1.0.0") {
