@@ -249,6 +249,7 @@ function raidBlockers(raid: Raid, store: ArcadeStore, adapters: AdapterRegistry)
     if (game.manifest.adapterId === "coindle" && (!isRapidRules(raid.rules) || raid.rules?.format !== RAPID_RULES.format || raid.objective !== "coins_solved")) blockers.push("Coindle raids must use reviewed Rapid Fire rules: coins_solved, 180 seconds and 6 guesses per coin");
     if (game.manifest.adapterId === "coindle-v2" && (!isRapidRules(raid.rules) || raid.rules?.format !== RAPID_V2_FORMAT || raid.rules?.selection !== "hidden-pool-40-v1" || raid.objective !== "coins_solved" || raid.maxAttempts !== 3)) blockers.push("Coindle Rapid Fire raids require a hidden coin pool, 180 seconds, 6 guesses per coin and best of 3 attempts");
     if (game.manifest.adapterId === "two-places-v2" && (raid.objective !== "score" || JSON.stringify(raid.rules) !== JSON.stringify(normalizeRunRules(twoRaidRules(raid.seed))))) blockers.push("Two Places raids require the shared shuffled level order and levels-beaten score");
+    if (game.manifest.adapterId === "two-places-v2" && (raid.gameVersion ?? "1.1.0") !== game.manifest.version) blockers.push("Two Places raid version does not match the published cabinet; create a new event for the new version");
     if (game.manifest.adapterId === "two-places") {
       const levels = typeof raid.rules?.levelSet === "string" && /^\d{1,2}(,\d{1,2}){2}$/.test(raid.rules.levelSet) ? raid.rules.levelSet.split(",").map(Number) : [];
       if (levels.length !== 3 || new Set(levels).size !== 3 || levels.some((level) => level < 0 || level >= 20)) blockers.push("Two Places raids require three distinct authored levels in rules.levelSet");
@@ -510,7 +511,7 @@ export function createArcadeServer(options: ApiOptions = {}): Server {
         broke10k: new Set(runs.filter(r => (r.result.secondaryMetrics?.peak ?? 0) >= 10000).map(r => r.playerId)).size } };
     }
     if (raid.rules?.format === twoRules.FORMAT) {
-      const runs = store.listAcceptedResults(raid.gameId, "raid", raid.id).filter(item => item.result.gameVersion === "1.1.0" && item.result.rules?.format === twoRules.FORMAT);
+      const runs = store.listAcceptedResults(raid.gameId, "raid", raid.id).filter(item => item.result.gameVersion === (raid.gameVersion ?? "1.1.0") && item.result.rules?.format === twoRules.FORMAT);
       return { twoPlacesGoal: { levels: runs.reduce((n, r) => n + r.result.primaryMetric, 0), participants: new Set(runs.map(r => r.playerId)).size } };
     }
     if (raid.objective !== "coins_solved") return {};
@@ -1115,7 +1116,10 @@ export function createArcadeServer(options: ApiOptions = {}): Server {
           const adapterId = store.getGame(raid.gameId)?.manifest.adapterId ?? "";
           const defaults = adapterId === "skip-to-10k-v2" ? SKIP_RAID_RULES : adapterId === "coindle-v2" ? RAPID_RAID_RULES : adapters.get(adapterId)?.rankedRules;
           if (defaults || raid.rules) raid.rules = normalizeRunRules({ ...defaults, ...raid.rules });
-          if (store.getGame(raid.gameId)?.manifest.adapterId === "two-places-v2") raid.rules = normalizeRunRules(twoRaidRules(raid.seed));
+          if (store.getGame(raid.gameId)?.manifest.adapterId === "two-places-v2") {
+            raid.rules = normalizeRunRules(twoRaidRules(raid.seed));
+            raid.gameVersion = store.getGame(raid.gameId)!.manifest.version;
+          }
           const blockers = raidBlockers(raid, store, adapters);
           if (!store.getGame(raid.gameId)) fail(404, "NOT_FOUND", "Game not found");
           if (!blockers.length) raid.status = currentRaid({ ...raid, status: "open" }).status;

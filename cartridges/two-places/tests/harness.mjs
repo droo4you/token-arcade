@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 export function loadGame(files = ['src/world.js', 'src/levels.js', 'src/levels2.js']) {
+  if (process.env.TWO_PLACES_RELEASE) files = files.map(file => `releases/${process.env.TWO_PLACES_RELEASE}/${file}`);
   const ctx = vm.createContext({ console, Math });
   const code = files.filter(f => fs.existsSync(f)).map(f => fs.readFileSync(f, 'utf8')).join('\n;\n')
     + '\n;globalThis.__g = { World, PHYS, TILE, LEVELS: typeof LEVELS !== "undefined" ? LEVELS : null };';

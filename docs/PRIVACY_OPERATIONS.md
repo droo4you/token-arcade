@@ -2,9 +2,9 @@
 
 ## November 28 maintenance review
 
-Reconciled this draft with main at `5a366e90f28b17fa49492e8032f50280469b875f`. The new cookie regression failed before the fix: extra cookie segments were accepted, and a non-ASCII signature could reach a byte-length mismatch in the timing-safe comparison. Parsing now rejects malformed receipts as unknown without throwing.
+Reconciled this draft with the deployed Two Places maintenance release at `c06b16adef4e1aa9e1b9fb5d80d721252734441d`. The new cookie regression failed before the fix: extra cookie segments were accepted, and a non-ASCII signature could reach a byte-length mismatch in the timing-safe comparison. Parsing now rejects malformed receipts as unknown without throwing.
 
-The combined application suite passed 169/169, including five privacy tests; the production build passed. Production-mode HTTP tests confirm Secure/HttpOnly/SameSite cookie attributes, no-store responses, mandatory eligibility despite a false development override, rejection of local-demo identities, and disabled stale-client guest telemetry with no stored rows. These are local server tests, not real HTTPS browser acceptance or live provider verification.
+The combined application suite passed 172/172, including five privacy tests; the production build passed. Production-mode HTTP tests confirm Secure/HttpOnly/SameSite cookie attributes, no-store responses, mandatory eligibility despite a false development override, rejection of local-demo identities, and disabled stale-client guest telemetry with no stored rows. These are local server tests, not real HTTPS browser acceptance or live provider verification.
 
 Release remains blocked on the browser/mobile and provider operations checks below. In particular, the repository's free-plan Render blueprint describes an ephemeral database: actual production durability and a monitored deletion-request workflow must be established before depending on that queue. No real account was deleted, no provider configuration changed, and this draft is not deployed.
 
