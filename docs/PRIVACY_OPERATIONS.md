@@ -6,7 +6,7 @@ Reconciled this draft with the deployed Two Places maintenance release at `c06b1
 
 The combined application suite passed 172/172, including five privacy tests; the production build passed. Production-mode HTTP tests confirm Secure/HttpOnly/SameSite cookie attributes, no-store responses, mandatory eligibility despite a false development override, rejection of local-demo identities, and disabled stale-client guest telemetry with no stored rows. These are local server tests, not real HTTPS browser acceptance or live provider verification.
 
-Release remains blocked on the browser/mobile and provider operations checks below. The November 28 Render inspection confirms a paid API service with an attached persistent disk; the repository's free-plan blueprint is stale. The actual runtime database path and a monitored deletion-request workflow still need verification before depending on that queue. No real account was deleted, no provider configuration changed, and this draft is not deployed.
+Release remains blocked on the browser/mobile and provider operations checks below. The November 28 Render inspection confirms a paid API service with an attached persistent disk; the repository's free-plan blueprint is stale. Dashboard verification now confirms ARCADE_DB_PATH points inside the persistent mount and seven daily snapshots exist. A database-consistent recovery test and a monitored deletion-request workflow remain open. No real account was deleted, no provider configuration changed, and this draft is not deployed.
 
 Scope: app data, adults-only screening, providers, retention and deletion. This is an implementation record, not legal clearance. Intended audience confirmed by the owner: adults in crypto communities; no children.
 
@@ -27,17 +27,22 @@ Read-only inspection of the connected production workspace confirmed:
 | --- | --- |
 | API | `token-arcade`, Starter plan, Docker, Oregon, one instance |
 | API disk | `arcade-data`, 1 GB, mounted at `/var/data` |
+| Configured database | `ARCADE_DB_PATH=/var/data/arcade-v2.sqlite`, inspected in the service Environment page |
+| Disk snapshots | Seven entries displayed, dated November 22 through November 28, 2026 |
+| Workspace | Hobby plan; log explorer enables seven days, with 14/30-day options disabled |
+| Blueprint management | Workspace lists no Blueprint instances |
+| Default log stream | Workspace Observability page shows no configured default destination |
 | Cartridges | `token-arcade-cartridges`, Starter plan, Docker, no attached disk reported |
 | Deployment source | Both services follow `main` with automatic deployment on commit |
 | Live API revision | `c06b16adef4e1aa9e1b9fb5d80d721252734441d`, confirmed in Render's live deployment record |
 
-The checked-in `render.yaml` still specifies free plans and `/app/apps/api/data/arcade.sqlite`. It does **not** describe the inspected production infrastructure. Do not apply it to production as a cleanup step: doing so could change plans or point the API at another database. Correct it only after checking the actual environment and any Blueprint association.
+The checked-in `render.yaml` still specifies free plans and `/app/apps/api/data/arcade.sqlite`. It does **not** describe the inspected production infrastructure. Do not apply it to production as a cleanup step: doing so could change plans or point the API at another database. The dashboard confirms no Blueprint instances in this workspace, so this file is not currently synchronized to these services. Reconcile it with the verified configuration before using it for provisioning; do not create a new Blueprint merely to clean up documentation.
 
-The connector did not expose environment-variable values, disk snapshot history, workspace log-retention settings, or log-drain destinations. Filtered application startup logs confirmed SQLite and successful API startup across recent deploys, but did not report the database path or a database backup job. This is not proof that no backups exist. Dashboard inspection stopped at sign-in; none of these missing settings is verified.
+The connector did not expose the needed environment and snapshot settings, so the follow-up used the signed-in dashboard. Only the noncredential database-path value was revealed and then hidden again. The Environment page confirms `/var/data/arcade-v2.sqlite`, and the Disk page confirms its parent mount and seven available daily snapshots. This verifies the configured persistence path; no production database rows were opened or exported.
 
-Render's current [disk documentation](https://render.com/docs/disks) states that only files under the mount path persist, with automatic daily disk snapshots available for seven days in the service's region. This is the provider's documented policy, not inspection of this disk's actual snapshot history or a successful database restore. Filesystem snapshots are not evidence of a consistent SQLite backup. Verify `ARCADE_DB_PATH` resolves under `/var/data`, establish a database-consistent backup, and rehearse recovery on an isolated copy before considering recovery tested.
+Render's [disk documentation](https://render.com/docs/disks) and the Disk page state that snapshots run daily and remain available for seven days. The actual snapshot list was inspected, but no restore was performed. Filesystem snapshots alone do not establish a consistent SQLite recovery procedure. Establish a database-consistent backup and rehearse recovery on an isolated copy before marking recovery tested.
 
-Render's [logging documentation](https://render.com/docs/logging) ties retention to the workspace plan. The service's Starter compute plan does not establish the workspace's log-retention period. Confirm that period and any external log drains separately. No retention promise was added to the public privacy notice.
+The workspace settings show Hobby, and the log explorer enables seven-day history while disabling 14/30-day options. Render's [logging documentation](https://render.com/docs/logging) specifies seven-day retention for Hobby. The workspace Observability page shows no default external log destination. Per-service overrides and application-managed external logging were not conclusively ruled out; do not generalize the default setting into a promise that logs never leave Render. No provider-retention promise was added to the public privacy notice.
 
 No service settings, plans, disks, environment variables, backups, or deployments were changed during this inspection.
 
@@ -45,7 +50,7 @@ No service settings, plans, disks, environment variables, backups, or deployment
 
 1. Build/test and deploy this branch to staging. Confirm NODE_ENV=production. The production gate cannot be disabled through AuthSettings.
 2. Test on the actual domain over HTTPS: pre-screen requests go only to the arcade origin; no Privy, fonts, RPC or cartridge traffic before eligibility. Inspect provider SDK traffic after eligibility and actual cookies/storage. Check mobile navigation, sign-in, progress sync and one existing game. Confirm expired screening returns to the form.
-3. Verify Render's real log, backup, disk and retention settings. Do not log request bodies (the age form transports a date transiently). Determine provider log/backup retention; the app cannot enforce those settings. Record actual values before making specific provider-retention promises.
+3. Render's configured database path, disk, snapshot availability and workspace log retention are verified above. Finish the database-consistent backup/recovery check and confirm any per-service or application-managed log forwarding. Do not log request bodies (the age form transports a date transiently). Recheck provider settings before making specific retention promises.
 4. Review Privy project login methods, provider data collection, tracking configuration, retention and deletion procedures. The application can create an embedded wallet when opening Passport. Do not destroy a wallet or recovery access as a side effect of account deletion.
 5. Confirm the privacy mailbox is monitored and check Admin Tools → Privacy requests daily. No automatic email delivery was configured.
 6. Review intended/actual audience and visuals against COPPA criteria with qualified counsel if uncertain. An 18+ statement or this self-reported gate is not a substitute for that assessment. Do not market to children or add child-oriented features without reassessment. This release does not supply parental consent.
@@ -70,7 +75,7 @@ node --experimental-strip-types scripts/privacy-request.mjs complete REQUEST_ID 
 
 ## Remaining limits
 
-A partial read-only Render configuration and deployment audit is recorded above; runtime database location, backup recovery, log retention and Privy settings remain unverified. Self-reported screening is not age assurance. No legal opinion is provided about COPPA, California privacy law, international users, tokens or contests. The code has no automatic inactive-account expiry; document the account-retention basis and revisit it as the service grows. The repository blueprint is stale: production has a persistent disk, but its existence alone does not verify that the database writes to it. Selected startup logs were reviewed; database contents, request logs and backup contents were not inspected.
+The read-only Render audit verifies the configured persistent database path, available disk snapshots and workspace log-retention period. Database-consistent backup recovery, any per-service/application log forwarding, and Privy settings remain unverified. Self-reported screening is not age assurance. No legal opinion is provided about COPPA, California privacy law, international users, tokens or contests. The code has no automatic inactive-account expiry; document the account-retention basis and revisit it as the service grows. The repository blueprint is stale and is not synchronized to production. The service's inspected ARCADE_DB_PATH is inside the persistent mount; no live database-file or contents inspection was performed. Selected startup logs were reviewed; database contents, request logs and backup contents were not inspected.
 
 References: FTC COPPA FAQ https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions ; FTC app security https://www.ftc.gov/business-guidance/resources/app-developers-start-security .
 
