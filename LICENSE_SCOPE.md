@@ -7,7 +7,7 @@ The root [MIT License](LICENSE) applies to droober's original source-code and do
 | Material | Terms and source |
 | --- | --- |
 | Coindle's imported source under `cartridges/coindle/` | [Apache License 2.0](cartridges/coindle/LICENSE); retain its existing license and notices. |
-| Skrumpeys collection artwork by melo | CC0 1.0, recorded on the basis of project maintainer droober's confirmation on November 28, 2026. See the [asset provenance record](cartridges/skrumpey-slide/ASSET_PROVENANCE.md). |
+| Skrumpeys collection artwork by melo | CC0 1.0, from [@skrumpeys' public declaration on February 24, 2026](https://x.com/skrumpeys/status/2026304682403176657). See the [asset provenance record](cartridges/skrumpey-slide/ASSET_PROVENANCE.md). |
 | Dependencies and vendored third-party code | Their own package/file licenses and copyright notices continue to apply. |
 | Other artwork, character designs, models, photographs, fonts and music | Outside the root code license. Use the terms supplied for the particular asset; inclusion in this repository does not grant additional rights. |
 

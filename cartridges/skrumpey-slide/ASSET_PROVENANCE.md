@@ -7,8 +7,9 @@ Source: public SKRUMP collection (Monad, contract 0xB0DAD798C80e40Dd6b8E8545074C
 
 ## License and credit
 
-Skrumpeys collection artwork by **melo** is recorded here as **CC0 1.0 Universal**. Licensing basis: project maintainer **droober** confirmed the collection's CC0 status on November 28, 2026. The upstream declaration URL was not independently located during this documentation pass.
+Skrumpeys collection artwork by **melo** is recorded here as **CC0 1.0 Universal**. On February 24, 2026, [@skrumpeys](https://x.com/skrumpeys/status/2026304682403176657) wrote that all 3,333 Skrumpey 3D models are available for download, and that "skrumpeys is CC0. do whatever you want with them".
 
+- [Public CC0 declaration](https://x.com/skrumpeys/status/2026304682403176657) (@skrumpeys, February 24, 2026)
 - [Skrumpeys project and asset source](https://www.skrumpeys.net/)
 - [CC0 1.0 Universal dedication](https://creativecommons.org/publicdomain/zero/1.0/)
 - [Repository license scope](../../LICENSE_SCOPE.md)
