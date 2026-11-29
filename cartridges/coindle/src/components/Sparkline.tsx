@@ -23,17 +23,10 @@ interface PricePoint {
   price: number;
 }
 
-function formatPrice(p: number): string {
-  if (p >= 1000) return `$${p.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
-  if (p >= 1) return `$${p.toFixed(2)}`;
-  if (p >= 0.01) return `$${p.toFixed(4)}`;
-  return `$${p.toPrecision(3)}`;
-}
-
 /**
  * 90-day price shape from the history endpoint (Pyth samples). Straight
  * segments join the actual points. Faint grid, a baseline at the start
- * price, start and end prices, and a flat end dot. No fill.
+ * price, and a flat end dot. Price values are intentionally not displayed.
  */
 export default function Sparkline({
   ticker,
@@ -102,25 +95,16 @@ export default function Sparkline({
   }
 
   const start = data[0].price;
-  const end = data[data.length - 1].price;
   const last = data.length - 1;
 
   return (
     <div className="w-full min-w-0">
-      <div className="mb-2 flex items-baseline justify-between gap-3">
-        <span className="font-mono text-xs tabular-nums" style={{ color: "var(--text)" }}>
-          {formatPrice(start)}
-        </span>
-        <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-          90 days
-        </span>
-        <span className="font-mono text-xs tabular-nums" style={{ color: "var(--text)" }}>
-          {formatPrice(end)}
-        </span>
+      <div className="mb-2 text-center text-xs" style={{ color: "var(--text-muted)" }}>
+        90 days
       </div>
-      <div className="overflow-hidden" style={{ height, width: "100%", minWidth: 0 }}>
+      <div role="img" aria-label="90-day price trend, values hidden" className="overflow-hidden" style={{ height, width: "100%", minWidth: 0 }}>
         <ResponsiveContainer width="100%" height={height}>
-          <LineChart data={data} margin={{ top: 8, right: 8, left: 8, bottom: 4 }}>
+          <LineChart accessibilityLayer={false} data={data} margin={{ top: 8, right: 8, left: 8, bottom: 4 }}>
             <CartesianGrid vertical={false} stroke="var(--border)" strokeOpacity={0.55} />
             <ReferenceLine y={start} stroke="var(--text-dim)" strokeOpacity={0.45} />
             <YAxis domain={["dataMin", "dataMax"]} hide />

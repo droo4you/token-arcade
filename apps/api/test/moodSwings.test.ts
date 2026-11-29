@@ -72,6 +72,7 @@ test("Mood verifier rejects forged metrics, wrong seed/version, partial and exte
   const verifier = createMoodVerifier(); assert.equal((await verifier.verify(config, result)).valid, true);
   for (const changed of [ { primaryMetric: result.primaryMetric + 1 }, { secondaryMetrics: { ...result.secondaryMetrics, goodVibes: 999 } }, { proof: proof(inputs, "wrong") }, { proof: proof(inputs.slice(0,-1)) }, { proof: proof([...inputs,195]) }, { proof: {v:1,seed:config.seed,steps:NaN,track:"AAAA"} } ]) assert.equal((await verifier.verify(config, {...result,...changed})).valid,false);
   assert.equal((await verifier.verify({...config,gameVersion:"1.0.0"},result)).valid,false);
+  assert.equal((await verifier.verify({...config,gameVersion:"2.1.0"},{...result,gameVersion:"2.1.0"})).valid,true);
   assert.equal((await verifier.verify({...config,startedAt:new Date().toISOString()},result)).valid,false);
 });
 test("Mood raid uses three attempts and one seed; best Mood then Good Vibes ranks separately from its goal", async () => {

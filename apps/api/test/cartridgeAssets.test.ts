@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import type { Server } from "node:http";
 
 test("separate Cartridge origin serves reviewed assets and excludes server/source tooling", async () => {
@@ -10,6 +12,13 @@ test("separate Cartridge origin serves reviewed assets and excludes server/sourc
   const port = (server.address() as { port: number }).port;
   const origin = `http://127.0.0.1:${port}`;
   try {
+    const checks = JSON.parse(readFileSync("cartridges/coindle/releases/published-sha256.json", "utf8")) as Record<string, string>;
+    for (const [file, digest] of Object.entries(checks)) {
+      const path = file.replace(/^releases\/([^/]+)\/published\//, "/coindle/v/$1/");
+      const response = await fetch(origin + path);
+      assert.equal(response.status, 200, path);
+      assert.equal(createHash("sha256").update(new Uint8Array(await response.arrayBuffer())).digest("hex"), digest, path);
+    }
     const entry = await fetch(`${origin}/skip-to-10k/v/1.0.0/`);
     assert.equal(entry.status, 200);
     assert.match(entry.headers.get("content-security-policy") ?? "", /frame-ancestors http:\/\/127\.0\.0\.1:/);
@@ -20,6 +29,11 @@ test("separate Cartridge origin serves reviewed assets and excludes server/sourc
     assert.equal(mood.status, 200);
     assert.match(await mood.text(), /Good Vibes/);
     assert.match(await (await fetch(`${origin}/emonad-cabinet/v/2.0.0/sim.js`)).text(), /Mood Swings 2.0.0/);
+    const moodNext = await fetch(`${origin}/emonad-cabinet/v/2.1.0/`);
+    assert.equal(moodNext.status, 200);
+    assert.match(await moodNext.text(), /How to play/);
+    assert.doesNotMatch(await (await fetch(`${origin}/emonad-cabinet/v/2.1.0/`)).text(), /MiniCoin coming soon/);
+    assert.match(await (await fetch(`${origin}/emonad-cabinet/v/2.1.0/sim.js`)).text(), /Mood Swings 2.0.0/);
     assert.equal((await fetch(`${origin}/emonad-cabinet/v/1.0.0/`)).status, 200, "old build remains available");
     assert.equal((await fetch(`${origin}/skrumpey-slide/v/2.0.0/`)).status, 404);
     const slide = await fetch(`${origin}/skrumpey-slide/v/1.0.0/`);

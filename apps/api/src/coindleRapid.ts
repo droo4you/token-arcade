@@ -115,7 +115,7 @@ export function createCoindleRapid(options: Options) {
     if (!found || found.config.gameId !== "coindle" || (found.config.mode !== "ranked" && found.config.mode !== "raid")) throw new RapidError(404, "NOT_FOUND", "Rapid Fire run not found");
     if (!isRapidRules(found.config.rules)) throw new RapidError(409, "RULES_MISMATCH", "Run was not issued with reviewed Rapid Fire rules");
     const v2 = found.config.rules?.format === RAPID_V2_FORMAT;
-    if (found.config.gameVersion !== (v2 ? "1.1.0" : "1.0.0")) throw new RapidError(409, "RULES_MISMATCH", "Rapid Fire version does not match its rules");
+    if (!(v2 ? ["1.1.0", "1.1.1"].includes(found.config.gameVersion) : found.config.gameVersion === "1.0.0")) throw new RapidError(409, "RULES_MISMATCH", "Rapid Fire version does not match its rules");
     if (v2 && found.config.mode === "raid" && (!found.config.raidId || found.config.maxAttempts !== 3 || found.config.rules?.selection !== "hidden-pool-40-v1")) throw new RapidError(409, "RULES_MISMATCH", "Raid needs its private pool and three-attempt rules");
     if (found.consumedAt) throw new RapidError(409, "RUN_CONSUMED", "Run result was already accepted");
     return found;
@@ -205,7 +205,7 @@ export function createCoindleRapid(options: Options) {
     verifier: {
       gameId: "coindle",
       async verify(config: GameRunConfig, result: GameRunResult) {
-        if (!isRapidRules(config.rules) || config.rules?.format !== result.rules?.format || config.gameVersion !== (config.rules?.format === RAPID_V2_FORMAT ? "1.1.0" : "1.0.0")) return { valid: false, reason: "Run was not issued with Rapid Fire rules" };
+        if (!isRapidRules(config.rules) || config.rules?.format !== result.rules?.format || !(config.rules?.format === RAPID_V2_FORMAT ? ["1.1.0", "1.1.1"].includes(config.gameVersion) : config.gameVersion === "1.0.0")) return { valid: false, reason: "Run was not issued with Rapid Fire rules" };
         if (result.objective !== "coins_solved") return { valid: false, reason: "Rapid Fire ranks coins solved" };
         const ledger = load(config.runId);
         if (ledger?.startedAt === undefined) return { valid: false, reason: "No server ledger for this run" };

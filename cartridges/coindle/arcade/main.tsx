@@ -57,7 +57,7 @@ function hideGame(): void { root?.unmount(); root = null; resetArcadeRound(); se
 
 if (window.TokenArcade?.embedded) {
   window.TokenArcade.register({
-    version: "1.1.0", // rules version; visual stamp is VISUAL_VERSION and does not change Rapid Fire rules
+    version: VISUAL_VERSION, // presentation release; Rapid Fire rules are unchanged
     capabilities: { pause: true, mute: true, touch: true, keyboard: true, orientation: "any" },
     mount(config) {
       const run = config as { mode: string; runId?: string; objective?: string };
