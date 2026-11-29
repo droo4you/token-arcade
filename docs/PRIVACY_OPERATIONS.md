@@ -1,5 +1,27 @@
 # Privacy release and operations
 
+## November 29 release preparation (current)
+
+Reconciled PR #43 with deployed `main` at `324fc3a402b164ae95b6321a1dba5df39824681d`, preserving the approved Coindle 1.1.1 and Mood Swings 2.1.0 presentation releases. The combined suite passes **176/176**, including six privacy tests, and the production build passes. A regression reproduced an opaque `Origin: null` returning 500; malformed/opaque origins now fail closed with 403.
+
+Desktop Chromium preview checks passed for the public notice without eligibility, the 375px age form, a synthetic adult entering and retaining access across navigation, a synthetic ineligible visitor remaining blocked after reload, export feedback, reviewed-deletion request confirmation, and expired eligibility returning an already-open account page to the form after a server restart. These use an isolated in-memory demo database on HTTP. They do not establish real HTTPS cookie acceptance, real Privy authentication, mobile Safari behavior, or provider network/storage behavior.
+
+The Render production service was accessed through its web shell. Node 22.12 created a SQLite-native `VACUUM INTO` backup under `/var/data/privacy-backups/`, mode 0600. An isolated temporary copy passed `integrity_check`, had zero foreign-key violations, and completed a write/rollback transaction. Temporary copies were removed. The live database was opened read-only; no production account rows were changed or exported. The retained pre-release backup is `pre-privacy-1795987868014.sqlite` (815104 bytes). This proves a one-time consistent backup and isolated recovery, not a recurring backup schedule or off-service disaster recovery.
+
+The workspace's default log destination remains unset. Current [Render log-stream documentation](https://render.com/docs/log-streams) restricts individual destination overrides to Scale/Enterprise; the inspected workspace is Hobby and its service Settings page has no Log Stream section. Repository review found no application log-forwarding integration. Render's own infrastructure processing remains covered by its notice.
+
+Current [Privy deletion documentation](https://docs.privy.io/user-management/users/managing-users/deleting-users) says deletion disassociates and archives embedded wallets; recovery is not guaranteed. Do not treat provider user deletion as wallet erasure or perform it as a test. The [SDK analytics documentation](https://docs.privy.io/basics/troubleshooting/analytics-cors) describes background usage analytics. The notice now distinguishes disabled Token Arcade Free Play analytics from Privy's SDK analytics after eligibility. No supported analytics-disable option was established in the installed React SDK's public types.
+
+**Still required before release:** sign into the Privy project to inspect the actual login/security settings and provider workflow; verify an existing-account sign-in and save sync on HTTPS; confirm ownership of the daily request queue and monitored privacy mailbox. The Privy dashboard is currently at its sign-in page. No real account was deleted, no provider settings changed, and this PR is not deployed. The older dated sections below are history; this section supersedes their check status.
+
+### Repeatable backup and deletion recovery
+
+With `ARCADE_DB_PATH` explicitly set to the live persistent database, run `node --experimental-sqlite scripts/privacy-backup.mjs /var/data/privacy-backups/NEW_NAME.sqlite` from the repository. The script refuses an existing destination, uses SQLite's consistent snapshot operation, restricts the file to 0600, then rehearses a writable recovery on a temporary copy and removes that copy. It never replaces the live database and does not print personal rows. Failure leaves the candidate backup for operator inspection; do not use it until verification succeeds.
+
+Keep private backup copies for at most seven days unless an identified obligation requires otherwise. The one-time November 29 pre-release copy must be retired by December 6, 2026, or earlier if a deletion requires it. No automatic backup-expiry job is configured. Deleting a current backup does not remove provider disk snapshots; account for their separate seven-day expiry when answering a request.
+
+Before completing an erasure, preserve the minimum current deletion decision (request ID, player ID, completion time and any justified exception) in the operator's restricted case record outside the backup being restored. Do not store credentials or wallet keys. A restore may predate the request itself: on an isolated database, recreate the reviewed request with the same ID/player reference if absent, then reapply `completeDeletion`, retention cleanup and any manually reviewed shared-event redactions before opening access. Never infer that there were no later deletions from an older backup's queue. The automated recovery test restores a backup that still contains an erased account, reapplies the current decision, and confirms that the erased account stays absent while another account survives.
+
 ## November 28 maintenance review
 
 Reconciled this draft with the deployed Two Places maintenance release at `c06b16adef4e1aa9e1b9fb5d80d721252734441d`. The new cookie regression failed before the fix: extra cookie segments were accepted, and a non-ASCII signature could reach a byte-length mismatch in the timing-safe comparison. Parsing now rejects malformed receipts as unknown without throwing.

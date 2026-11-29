@@ -50,17 +50,17 @@ test("Coindle upgrades an untouched v1 import while preserving its hosted origin
   const file = join(dir, "a.sqlite");
   let store = new ArcadeStore(file, false);
   const fresh = store.getGame("coindle")!;
-  assert.equal(fresh.manifest.version, "1.1.0");
+  assert.equal(fresh.manifest.version, "1.1.1");
   const legacy = { ...fresh, legacyImportRevision: 3, manifest: { ...fresh.manifest,
     version: "1.0.0", adapterId: "coindle", skeletonId: "coindle",
     entry: { kind: "iframe" as const, origin: "https://cart.example", url: "https://cart.example/coindle/v/1.0.0/" } } };
   store.saveGame(legacy);
   store.close(); store = new ArcadeStore(file, false);
   const upgraded = store.getGame("coindle")!;
-  assert.equal(upgraded.manifest.version, "1.1.0");
+  assert.equal(upgraded.manifest.version, "1.1.1");
   assert.equal(upgraded.manifest.adapterId, "coindle-v2");
   assert.equal(upgraded.manifest.skeletonId, "coindle-v2");
-  assert.equal(upgraded.manifest.entry?.url, "https://cart.example/coindle/v/1.1.0/");
+  assert.equal(upgraded.manifest.entry?.url, "https://cart.example/coindle/v/1.1.1/");
   assert.equal(upgraded.manifest.entry?.origin, "https://cart.example");
   assert.equal(upgraded.legacyImportRevision, 4);
   assert.deepEqual(upgraded.review, legacy.review);

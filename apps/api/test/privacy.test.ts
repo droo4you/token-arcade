@@ -74,6 +74,7 @@ test("age screen, tamper protection, owned export, idempotent deletion queue and
     assert.equal(blocked.status, 403);
     assert.equal((await call("/api/privacy/age-session", { cookie: blocked.cookie, body: { birthDate: "1990-01-01" } })).status, 403);
     assert.equal((await call("/api/privacy/age-session", { body: { birthDate: "1990-01-01" }, originHeader: "https://evil.example" })).status, 403);
+    assert.equal((await call("/api/privacy/age-session", { body: { birthDate: "1990-01-01" }, originHeader: "null" })).status, 403);
     const adult = await call("/api/privacy/age-session", { body: { birthDate: "1990-01-01" } });
     assert.equal(adult.status, 200);
     assert.ok(!adult.cookie?.includes("1990"));
@@ -125,4 +126,45 @@ test("reviewed deletion clears owned rows, preserves other accounts and refuses 
     assert.equal((store.db.prepare("SELECT status FROM privacy_requests WHERE id=?").get(request.id) as any).status, "completed");
     completeDeletion(store, request.id);
   } finally { server.emit("close"); store.close(); }
+});
+
+test("consistent backup recovers independently and reviewed deletions are reapplied before reopening", async () => {
+  const { mkdtempSync, rmSync, copyFileSync, statSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { execFileSync } = await import("node:child_process");
+  const { completeDeletion, requestDeletion, initializePrivacy } = await import("../src/privacy.ts");
+  const { initializeProgress } = await import("../src/freePlayProgress.ts");
+  const { initRunDiagnostics } = await import("../src/runDiagnostics.ts");
+  const directory = mkdtempSync(join(tmpdir(), "arcade-privacy-test-"));
+  const sourcePath = join(directory, "source.sqlite");
+  const backupPath = join(directory, "backup.sqlite");
+  const recoveredPath = join(directory, "recovered.sqlite");
+  const source = new ArcadeStore(sourcePath, false);
+  let recovered: ArcadeStore | undefined;
+  const initialize = (store: ArcadeStore) => { initializeProgress(store); initRunDiagnostics(store); initializePrivacy(store); };
+  try {
+    initialize(source);
+    const player = source.getOrCreatePassport("local-demo:erase-after-backup");
+    const other = source.getOrCreatePassport("local-demo:retain-after-backup");
+    const request = requestDeletion(source, player.playerId) as { id: string };
+    const old = new Date(Date.now() - 31 * 86400000).toISOString();
+    source.db.prepare("INSERT INTO free_play_summaries VALUES (?,?,?,?,?,?)").run("old", "game", player.playerId, "guest", old, "{}");
+    const output = execFileSync(process.execPath, ["--experimental-sqlite", "scripts/privacy-backup.mjs", backupPath], {
+      env: { ...process.env, ARCADE_DB_PATH: sourcePath }, encoding: "utf8",
+    });
+    assert.match(output, /isolated writable recovery passed/);
+    assert.equal(statSync(backupPath).mode & 0o777, 0o600);
+    completeDeletion(source, request.id);
+    copyFileSync(backupPath, recoveredPath);
+    recovered = new ArcadeStore(recoveredPath, false);
+    assert.ok(recovered.getPassport(player.playerId), "older backup still contains the erased account");
+    initialize(recovered);
+    // Operator uses the current completion ledger, not the older backup's status.
+    completeDeletion(recovered, request.id);
+    assert.equal(recovered.getPassport(player.playerId), undefined);
+    assert.ok(recovered.getPassport(other.playerId));
+    assert.equal((recovered.db.prepare("SELECT count(*) AS n FROM free_play_summaries").get() as any).n, 0);
+    assert.equal(source.getPassport(player.playerId), undefined, "rehearsal cannot resurrect the live account");
+  } finally { recovered?.close(); source.close(); rmSync(directory, { recursive: true, force: true }); }
 });

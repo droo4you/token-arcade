@@ -45,9 +45,9 @@ test("Coindle raid pool is private, stable on restart, unique per raid and indep
   } finally { db.close(); }
 });
 
-test("v2 verifier rejects understated or missing skip totals", async () => {
+for (const version of ["1.1.0", "1.1.1"]) test(`v2 verifier ${version} rejects understated or missing skip totals`, async () => {
   const db = new DatabaseSync(":memory:");
-  const cfg: GameRunConfig = { runId: "run", gameId: "coindle", gameVersion: "1.1.0", mode: "ranked", objective: "coins_solved", rules: RAPID_V2_RULES, startedAt: new Date(0).toISOString(), expiresAt: new Date(600000).toISOString() };
+  const cfg: GameRunConfig = { runId: "run", gameId: "coindle", gameVersion: version, mode: "ranked", objective: "coins_solved", rules: RAPID_V2_RULES, startedAt: new Date(0).toISOString(), expiresAt: new Date(600000).toISOString() };
   try {
     const rapid = createCoindleRapid({ db, now: () => 0, prices: async () => ({}), pick: () => 0, getSession: () => ({ playerId: "p", config: cfg }) });
     rapid.start("run"); rapid.skip("run");
