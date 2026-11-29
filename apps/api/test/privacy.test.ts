@@ -3,7 +3,20 @@ import { test } from "node:test";
 import type { AddressInfo } from "node:net";
 import { ArcadeStore } from "../src/store.ts";
 import { createArcadeServer } from "../src/server.ts";
-import { adultFromDate, prunePrivacyData } from "../src/privacy.ts";
+import { adultFromDate, prunePrivacyData, ageCookie, ageStatus } from "../src/privacy.ts";
+import type { IncomingMessage } from "node:http";
+
+test("malformed eligibility cookies fail closed without throwing", () => {
+  const valid = ageCookie("adult", true).split(";")[0];
+  const status = (cookie: string) => ageStatus({ headers: { cookie } } as IncomingMessage);
+  assert.equal(status(valid), "adult");
+  for (const cookie of [valid + ".extra", valid.replace(/[^.]+$/, "é".repeat(64)), "ta_age=adult.9999999999999", "ta_age=adult.nope." + "a".repeat(64)]) {
+    assert.equal(status(cookie), "unknown");
+  }
+  assert.match(ageCookie("adult", true), /; Secure$/);
+  assert.match(ageCookie("adult", true), /HttpOnly; SameSite=Strict; Max-Age=2592000/);
+  assert.match(ageCookie("blocked", true), /Max-Age=86400/);
+});
 
 test("age eligibility validates dates and the exact 18th birthday", () => {
   const now = new Date("2026-10-29T10:00:00Z");
@@ -11,6 +24,36 @@ test("age eligibility validates dates and the exact 18th birthday", () => {
   assert.equal(adultFromDate("2008-10-30", now), false);
   assert.equal(adultFromDate("2020-01-01", now), false);
   for (const v of [null, "2000-02-30", "2008-13-01", "2030-01-01", "1800-01-01", "18"]) assert.throws(() => adultFromDate(v, now));
+});
+
+test("production screening sets secure cookies and cannot be disabled with demo settings", async () => {
+  const prior = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+  const store = new ArcadeStore(":memory:", false);
+  const server = createArcadeServer({ store, authSettings: { localDemoMode: true, requireAdultSession: false }, staticRoot: "nonexistent" });
+  await new Promise<void>(r => server.listen(0, "127.0.0.1", r));
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  try {
+    const denied = await fetch(origin + "/api/me", { headers: { authorization: "Bearer synthetic-provider-token" } });
+    assert.equal(denied.status, 403);
+    assert.equal((await denied.json() as any).error.code, "AGE_CHECK_REQUIRED");
+    const response = await fetch(origin + "/api/privacy/age-session", { method: "POST", headers: { "content-type": "application/json", origin }, body: JSON.stringify({ birthDate: "1990-01-01" }) });
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("set-cookie")!, /; Secure$/);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    const cookie = response.headers.get("set-cookie")!.split(";")[0];
+    const demo = await fetch(origin + "/api/me", { headers: { cookie, authorization: "Bearer local-demo:admin" } });
+    assert.equal(demo.status, 401, "adult screening cannot enable local demo identities in production");
+    for (const path of ["/api/free-play/events", "/api/free-play/summaries"]) {
+      const disabled = await fetch(origin + path, { method: "POST", body: "old-client-payload" });
+      assert.equal(disabled.status, 410);
+    }
+    assert.equal((store.db.prepare("SELECT count(*) AS n FROM free_play_events").get() as any).n, 0);
+    assert.equal((store.db.prepare("SELECT count(*) AS n FROM free_play_summaries").get() as any).n, 0);
+  } finally {
+    await new Promise<void>(r => server.close(() => r())); store.close();
+    if (prior === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = prior;
+  }
 });
 
 test("age screen, tamper protection, owned export, idempotent deletion queue and retention", async () => {

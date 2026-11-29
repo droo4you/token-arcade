@@ -1,6 +1,6 @@
 # Release handoff — 2026-10-13
 
-> Current priorities and branch ownership: [RELEASE_QUEUE.md](RELEASE_QUEUE.md). The hackathon tasks and dual-branch deployment instructions below are historical; production now follows `main`.
+> Historical hackathon tasks and deployment notes. Start with [current status](STATUS.md); the [release queue](RELEASE_QUEUE.md) is also a dated checkpoint. Production source follows `main`.
 
 ## Post-hackathon launch gate — sponsored prize claims (2026-10-21)
 

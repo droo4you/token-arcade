@@ -9,10 +9,12 @@ const key = randomBytes(32);
 export function ageStatus(request: IncomingMessage): "adult" | "blocked" | "unknown" {
   const value = request.headers.cookie?.split(";").map(s => s.trim()).find(s => s.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1);
   if (!value || value.length > 200) return "unknown";
-  const [state, expiry, signature] = value.split(".");
+  const parts = value.split(".");
+  if (parts.length !== 3) return "unknown";
+  const [state, expiry, signature] = parts;
   if (!["adult", "blocked"].includes(state) || !/^\d+$/.test(expiry) || Number(expiry) <= Date.now()) return "unknown";
   const expected = createHmac("sha256", key).update(`${state}.${expiry}`).digest("hex");
-  if (!signature || signature.length !== expected.length || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return "unknown";
+  if (!/^[a-f0-9]{64}$/.test(signature) || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return "unknown";
   return state as "adult" | "blocked";
 }
 export function ageCookie(state: "adult" | "blocked", secure: boolean): string {

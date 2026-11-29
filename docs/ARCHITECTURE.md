@@ -1,4 +1,6 @@
-# Token Arcade v0 — architecture
+# Token Arcade architecture
+
+> Original integration design. Read [current status](STATUS.md) for the dated published lineup and verification evidence; implementation-status statements below may describe earlier milestones.
 
 **Label: Implementation Note.** Read the [Documentation Index](token-arcade-package/Token_Arcade_Documentation_Index.pdf) first. The Product Handoff owns product behavior; Economy v0.2.2 owns money, liquidity, fees, prizes and protocol authority. Cartridge Kit v0.3 and this repository's notes are subordinate to both.
 

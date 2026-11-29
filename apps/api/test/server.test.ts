@@ -190,6 +190,14 @@ test("three players receive a durable final raid result and recover accepted sub
     const accepted = await api(`/api/runs/${runs[i].runId}/complete`, { method: "POST", auth: players[i], body: resultFor(runs[i]) });
     assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
   }
+  // HTTP submissions can share a millisecond on fast runners. Give Alice an
+  // earlier receipt and tie Bob/Carol deliberately to exercise the run-ID
+  // fallback, rather than assuming wall-clock timing preserves request order.
+  for (let i = 0; i < runs.length; i++) {
+    store.db.prepare("UPDATE accepted_results SET accepted_at = ? WHERE run_id = ?")
+      .run(new Date(now + Math.min(i, 1)).toISOString(), runs[i].runId);
+  }
+  const expectedOrder = [runs[0].runId, ...runs.slice(1).map(run => run.runId).sort((a, b) => a.localeCompare(b))];
   const recovery = await api(`/api/runs/${runs[0].runId}/result`, { auth: players[0] });
   assert.equal(recovery.body.verified, true);
   assert.equal(recovery.body.result.runId, runs[0].runId);
@@ -198,7 +206,7 @@ test("three players receive a durable final raid result and recover accepted sub
   store.saveRaid({ ...raid, endsAt: new Date(Date.now() - 1).toISOString() });
   const final = (await api(`/api/raids/${raidId}`)).body;
   assert.equal(final.raid.status, "closed");
-  assert.deepEqual(final.raid.finalResult.entries.map((entry: any) => entry.runId), runs.map(run => run.runId));
+  assert.deepEqual(final.raid.finalResult.entries.map((entry: any) => entry.runId), expectedOrder);
   const winnerId = final.leaderboard[0].playerId;
   assert.equal(store.getPassport(winnerId)!.wins, 1);
   const winner = store.getPassport(winnerId)!;
