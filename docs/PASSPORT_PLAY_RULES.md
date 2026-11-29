@@ -8,7 +8,7 @@ Creator-facing follow-up: make supported modes, challenge description, objective
 
 Coindle price hints use the issued `priceHint: "shape-90d-v1"` rules marker. Only normalized chart points leave the server. Legacy runs/raids without that marker retain no-hint behavior. Ranked boards already filter exact issued rules, so earlier no-hint results remain stored separately from chart-assisted results. Chart loading is optional and does not pause the server clock.
 
-The historical status tables below describe earlier milestones; consult `RELEASE_QUEUE.md` for current deployment status.
+The historical status tables below describe earlier milestones; consult [current status](STATUS.md) for dated deployment evidence.
 
 Approved by droober, 2026-10-13. Status markers: **LIVE** = enabled on `grok/final-stretch`,
 **PLANNED** = agreed rule, not built yet.
