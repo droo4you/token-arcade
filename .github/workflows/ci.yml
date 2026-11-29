@@ -1,0 +1,35 @@
+name: Application checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: application-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  application:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            cartridges/coindle/package-lock.json
+      - name: Install application dependencies
+        run: npm ci
+      - name: Install Coindle cartridge dependencies
+        run: npm run setup:cartridges
+      - name: Test application and cartridge integration
+        run: npm test
+      - name: Typecheck and build
+        run: npm run build
