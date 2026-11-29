@@ -6,7 +6,7 @@ Reconciled this draft with the deployed Two Places maintenance release at `c06b1
 
 The combined application suite passed 172/172, including five privacy tests; the production build passed. Production-mode HTTP tests confirm Secure/HttpOnly/SameSite cookie attributes, no-store responses, mandatory eligibility despite a false development override, rejection of local-demo identities, and disabled stale-client guest telemetry with no stored rows. These are local server tests, not real HTTPS browser acceptance or live provider verification.
 
-Release remains blocked on the browser/mobile and provider operations checks below. In particular, the repository's free-plan Render blueprint describes an ephemeral database: actual production durability and a monitored deletion-request workflow must be established before depending on that queue. No real account was deleted, no provider configuration changed, and this draft is not deployed.
+Release remains blocked on the browser/mobile and provider operations checks below. The November 28 Render inspection confirms a paid API service with an attached persistent disk; the repository's free-plan blueprint is stale. The actual runtime database path and a monitored deletion-request workflow still need verification before depending on that queue. No real account was deleted, no provider configuration changed, and this draft is not deployed.
 
 Scope: app data, adults-only screening, providers, retention and deletion. This is an implementation record, not legal clearance. Intended audience confirmed by the owner: adults in crypto communities; no children.
 
@@ -18,6 +18,28 @@ Scope: app data, adults-only screening, providers, retention and deletion. This 
 - Removed remote Google Fonts requests from the entry page. Referrer-Policy: no-referrer and X-Content-Type-Options: nosniff added at the API/web server.
 - Own-account JSON export and idempotent deletion-request queue; admin-only queue in Admin Tools. This is reviewed deletion, not instant erasure. The UI explicitly says so.
 - Hourly/startup deletion of legacy analytics and diagnostics older than 30 days; expired wallet challenges older than one day. Completed request records expire after 30 days. Account history and saves remain until reviewed deletion. No blanket deletion of shared financial records.
+
+## Render inspection, November 28
+
+Read-only inspection of the connected production workspace confirmed:
+
+| Component | Actual configuration |
+| --- | --- |
+| API | `token-arcade`, Starter plan, Docker, Oregon, one instance |
+| API disk | `arcade-data`, 1 GB, mounted at `/var/data` |
+| Cartridges | `token-arcade-cartridges`, Starter plan, Docker, no attached disk reported |
+| Deployment source | Both services follow `main` with automatic deployment on commit |
+| Live API revision | `c06b16adef4e1aa9e1b9fb5d80d721252734441d`, confirmed in Render's live deployment record |
+
+The checked-in `render.yaml` still specifies free plans and `/app/apps/api/data/arcade.sqlite`. It does **not** describe the inspected production infrastructure. Do not apply it to production as a cleanup step: doing so could change plans or point the API at another database. Correct it only after checking the actual environment and any Blueprint association.
+
+The connector did not expose environment-variable values, disk snapshot history, workspace log-retention settings, or log-drain destinations. Filtered application startup logs confirmed SQLite and successful API startup across recent deploys, but did not report the database path or a database backup job. This is not proof that no backups exist. Dashboard inspection stopped at sign-in; none of these missing settings is verified.
+
+Render's current [disk documentation](https://render.com/docs/disks) states that only files under the mount path persist, with automatic daily disk snapshots available for seven days in the service's region. This is the provider's documented policy, not inspection of this disk's actual snapshot history or a successful database restore. Filesystem snapshots are not evidence of a consistent SQLite backup. Verify `ARCADE_DB_PATH` resolves under `/var/data`, establish a database-consistent backup, and rehearse recovery on an isolated copy before considering recovery tested.
+
+Render's [logging documentation](https://render.com/docs/logging) ties retention to the workspace plan. The service's Starter compute plan does not establish the workspace's log-retention period. Confirm that period and any external log drains separately. No retention promise was added to the public privacy notice.
+
+No service settings, plans, disks, environment variables, backups, or deployments were changed during this inspection.
 
 ## Before production release
 
@@ -48,7 +70,7 @@ node --experimental-strip-types scripts/privacy-request.mjs complete REQUEST_ID 
 
 ## Remaining limits
 
-No live deployment/provider dashboard audit has been completed by this code change. Self-reported screening is not age assurance. No legal opinion is provided about COPPA, California privacy law, international users, tokens or contests. The code has no automatic inactive-account expiry; document the account-retention basis and revisit it as the service grows. The configured Render blueprint uses an ephemeral free-plan disk; verify production durability before relying on the queue. Production credentials, access logs and backups were not available for inspection.
+A partial read-only Render configuration and deployment audit is recorded above; runtime database location, backup recovery, log retention and Privy settings remain unverified. Self-reported screening is not age assurance. No legal opinion is provided about COPPA, California privacy law, international users, tokens or contests. The code has no automatic inactive-account expiry; document the account-retention basis and revisit it as the service grows. The repository blueprint is stale: production has a persistent disk, but its existence alone does not verify that the database writes to it. Selected startup logs were reviewed; database contents, request logs and backup contents were not inspected.
 
 References: FTC COPPA FAQ https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions ; FTC app security https://www.ftc.gov/business-guidance/resources/app-developers-start-security .
 
