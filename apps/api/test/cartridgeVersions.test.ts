@@ -24,6 +24,11 @@ test("Skrumpey version URLs serve matching frozen rules and reject unsupported g
     assert.ok(newPage.includes("rules:SIM.RULES_VERSION"));
     assert.equal((await fetch(`${origin}/skip-to-10k/v/1.1.0/`)).status, 200);
     assert.equal((await fetch(`${origin}/two-places/v/1.1.0/`)).status, 200);
+    assert.equal((await fetch(`${origin}/two-places/v/1.1.1/`)).status, 200);
+    assert.match(await (await fetch(`${origin}/two-places/v/1.1.1/src/main.js`)).text(), /version: '1.1.1'/);
+    const patchedWorld = await (await fetch(`${origin}/two-places/v/1.1.1/src/world.js`)).text();
+    assert.equal(patchedWorld, await readFile(new URL("../../../cartridges/two-places/releases/1.1.1/src/world.js", import.meta.url), "utf8"));
+    assert.equal((await fetch(`${origin}/skip-to-10k/v/1.1.1/`)).status, 404);
     assert.match(await (await fetch(`${origin}/two-places/v/1.1.0/src/main.js`)).text(), /version: '1.1.0'/);
     assert.match(await (await fetch(`${origin}/two-places/v/1.0.0/src/main.js`)).text(), /version: '1.0.0'/);
     assert.equal((await fetch(`${origin}/two-places/v/1.2.0/`)).status, 404);
