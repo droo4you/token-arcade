@@ -55,4 +55,4 @@ The built app runs at `http://127.0.0.1:8787`. Local SQLite data and environment
 
 [Architecture](docs/ARCHITECTURE.md) · [Cartridge developer guide](docs/CARTRIDGE_DEVELOPER.md) · [Integration audit](docs/GAME_INTEGRATION.md) · [Historical integration and rehearsal reference](docs/INTEGRATION_REFERENCE.md)
 
-Community assets and imported components retain their own attribution and terms. See the [Skrumpey asset sources](cartridges/skrumpey-slide/ASSET_PROVENANCE.md) and component-specific notices. A repository-wide code license has not yet been selected.
+Original code and documentation contributions are available under the [MIT License](LICENSE), subject to the [license scope and existing third-party terms](LICENSE_SCOPE.md). Skrumpeys artwork is recorded as CC0 based on the maintainer's confirmation; see the [asset provenance](cartridges/skrumpey-slide/ASSET_PROVENANCE.md).

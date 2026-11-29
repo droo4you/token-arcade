@@ -3,7 +3,17 @@
 Source: public SKRUMP collection (Monad, contract 0xB0DAD798C80e40Dd6b8E8545074C6a5B7B97D2c0, 3,333 tokens, by melo).
 - PNG: on-chain tokenURI image via evmfs.xyz (640x640). Metadata: tokenURI via Monad RPC -> evmfs.xyz.
 - 3D: per-trait GLBs from https://www.skrumpeys.net/models/<slot>/<value>-optimized.glb (Draco-compressed originals in models/parts/). models/<id>.glb is all of the token's parts merged into one scene (Draco decoded, uncompressed) by a script; parts share a common origin as on the site viewer, but alignment was not visually verified.
-- Not included: the site's `cheeky` slot (derived, not in tokenURI metadata) and non-3D traits (background, aura, scene, extra). Ownership/licensing of the art not confirmed; check with the creator before shipping commercially.
+- Not included: the site's `cheeky` slot (derived, not in tokenURI metadata) and non-3D traits (background, aura, scene, extra).
+
+## License and credit
+
+Skrumpeys collection artwork by **melo** is recorded here as **CC0 1.0 Universal**. Licensing basis: project maintainer **droober** confirmed the collection's CC0 status on November 28, 2026. The upstream declaration URL was not independently located during this documentation pass.
+
+- [Skrumpeys project and asset source](https://www.skrumpeys.net/)
+- [CC0 1.0 Universal dedication](https://creativecommons.org/publicdomain/zero/1.0/)
+- [Repository license scope](../../LICENSE_SCOPE.md)
+
+The source and transformation notes above preserve where these assets came from and how they were assembled. This record is about Skrumpeys artwork; it does not label unrelated software, fonts, music or other projects' characters as CC0. The root MIT code license does not replace the artwork's CC0 status.
 
 | ID | Group | Traits | PNG | Model |
 |---|---|---|---|---|
