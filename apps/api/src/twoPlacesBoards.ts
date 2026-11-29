@@ -18,14 +18,17 @@ export function twoRaidRules(seed: string): GameRules {
 type Input = { held: Record<string, boolean>; pressed: Record<string, boolean> };
 type World = { state: string; stateT: number; update(input: Input): void; applesGot(): number };
 type Simulation = { World: new (level: unknown) => World; LEVELS: unknown[] };
-const source = ["world.js", "levels.js", "levels2.js"].map(file => readFileSync(new URL(`../../../cartridges/two-places/releases/1.1.0/src/${file}`, import.meta.url), "utf8")).join("\n;\n");
-const script = new Script(source + "\n;globalThis.__sim = { World, LEVELS };");
+const scripts = new Map(["1.1.0", "1.1.1"].map(version => {
+  const source = ["world.js", "levels.js", "levels2.js"].map(file => readFileSync(new URL(`../../../cartridges/two-places/releases/${version}/src/${file}`, import.meta.url), "utf8")).join("\n;\n");
+  return [version, new Script(source + "\n;globalThis.__sim = { World, LEVELS };")] as const;
+}));
 const reject = (reason: string) => ({ valid: false, reason });
 
 export function createTwoPlacesBoardsVerifier(gameId = "two-places"): GameVerifier {
   return { gameId, async verify(config, result) {
     const raid = config.mode === "raid";
-    if (config.gameVersion !== "1.1.0" || !config.seed || config.rules?.format !== twoRules.FORMAT || result.result !== "completed" ||
+    const script = scripts.get(config.gameVersion);
+    if (!script || !config.seed || config.rules?.format !== twoRules.FORMAT || result.result !== "completed" ||
         result.objective !== (raid ? "score" : "completion_time")) return reject("Invalid Two Places session");
     let levels: number[];
     try {

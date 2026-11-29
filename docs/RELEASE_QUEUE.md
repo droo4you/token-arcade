@@ -1,6 +1,6 @@
 # Token Arcade release queue
 
-Updated 2026-10-23. This is the current handoff for both Codex and Grok. It supersedes branch/deployment instructions in the older RESUME and RELEASE_TASKS notes; those remain historical evidence.
+> Historical release checkpoint from October 23, 2026. Start with [current status](STATUS.md). The live/not-live labels and immediate order below describe that checkpoint and have not been revalidated as current instructions.
 
 ## Where work belongs
 

@@ -116,27 +116,27 @@ export class ArcadeStore {
           (Date.parse(raid.endsAt) > Date.now() || (raid.funding && !raid.finalResult)));
         if (!liveRun && !liveRaid) {
           const origin = prior.manifest.entry.origin;
-          this.saveGame({ ...prior, manifest: { ...prior.manifest, ...game.manifest, version: "2.0.0",
+          this.saveGame({ ...prior, manifest: { ...prior.manifest, ...game.manifest,
             entry: { kind: "iframe", origin, url: new URL("/emonad-cabinet/v/2.0.0/", origin).href } },
             economy: prior.economy?.status === "enabled" ? prior.economy : game.economy, legacyImportRevision: 5 });
         }
         continue;
       }
-      // Presentation release of the same Mood Swings rules. Keep 2.0.0 playable
-      // until issued runs and nonfinal raids finish, then point at 2.1.0.
-      if (prior?.manifest.id === "emonad-cabinet" && prior.manifest.version === "2.0.0" &&
-          prior.manifest.adapterId === "mood-swings" && prior.review?.approvedBy === "platform:legacy-import" && prior.manifest.entry?.kind === "iframe") {
-        const liveRun = (this.db.prepare("SELECT json FROM run_sessions WHERE game_id = ? AND consumed_at IS NULL").all(prior.manifest.id) as JsonRow[])
-          .some(row => Date.parse((JSON.parse(row.json) as GameRunConfig).expiresAt ?? "") > Date.now());
-        const liveRaid = this.listRaids().some(raid => raid.gameId === prior.manifest.id &&
-          raid.status !== "settled" && raid.status !== "cancelled" &&
-          (Date.parse(raid.endsAt) > Date.now() || (raid.funding && !raid.finalResult)));
-        if (!liveRun && !liveRaid) {
-          const origin = prior.manifest.entry.origin;
-          this.saveGame({ ...prior, manifest: { ...prior.manifest, ...game.manifest,
-            entry: { kind: "iframe", origin, url: new URL("/emonad-cabinet/v/2.1.0/", origin).href } },
-            economy: prior.economy?.status === "enabled" ? prior.economy : game.economy, legacyImportRevision: 5 });
+      // RC crate-trap maintenance release. Never switch a cabinet while an
+      // issued run or unsettled event still depends on its frozen simulation.
+      if (prior?.manifest.id === "two-places" && prior.manifest.version === "1.1.0") {
+        const entry = prior.manifest.entry;
+        if (prior.review?.approvedBy === "platform:legacy-import" && !prior.creatorId &&
+            prior.manifest.adapterId === "two-places-v2" && entry?.kind === "iframe" &&
+            new URL(entry.url).origin === entry.origin && new URL(entry.url).pathname === "/two-places/v/1.1.0/") {
+          const liveRun = (this.db.prepare("SELECT json FROM run_sessions WHERE game_id = ? AND consumed_at IS NULL").all(prior.manifest.id) as JsonRow[])
+            .some(row => { const expiry = Date.parse((JSON.parse(row.json) as GameRunConfig).expiresAt ?? ""); return !Number.isFinite(expiry) || expiry > Date.now(); });
+          const liveRaid = this.listRaids().some(raid => raid.gameId === prior.manifest.id && raid.status !== "settled" && raid.status !== "cancelled" &&
+            !(raid.status === "closed" && raid.finalResult && !raid.funding && !raid.entry && raid.reward.type === "none"));
+          if (!liveRun && !liveRaid) this.saveGame({ ...prior, manifest: { ...prior.manifest, version: "1.1.1",
+            entry: { ...entry, url: new URL("/two-places/v/1.1.1/", entry.origin).href } } });
         }
+        // Preserve custom/creator cabinets. A later restart retries a drained import.
         continue;
       }
       // Reviewed Passport rollout for untouched platform imports. Preserve the

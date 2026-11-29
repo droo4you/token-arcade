@@ -1,8 +1,8 @@
-# Resume Token Arcade work
+# Development handoff history
 
-> Current handoff: [RELEASE_QUEUE.md](RELEASE_QUEUE.md). The checkpoint and branch instructions below are historical, not current release instructions.
+> Historical development notes, not an employment resume. Start with [current status](STATUS.md). Branches, local paths and deployment instructions below are checkpoint records, not current release instructions.
 
-Checkpoint: 2026-10-13. Private GitHub backup: `droo4you/token-arcade`.
+Checkpoint: 2026-10-13. Repository: `droo4you/token-arcade` (public).
 
 ## Latest release work (supersedes the original checkpoint below)
 

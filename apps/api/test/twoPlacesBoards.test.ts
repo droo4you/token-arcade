@@ -26,6 +26,9 @@ function result(c: GameRunConfig, tracks = [track], deaths = 0): GameRunResult {
 test("Two Places verifies per-level speedruns, counts restarts in time, and rejects forged levels/scores", async () => {
   const c = config(), verifier = createTwoPlacesBoardsVerifier();
   assert.deepEqual(await verifier.verify(c, result(c)), { valid: true });
+  const patched = { ...c, gameVersion: "1.1.1" };
+  assert.deepEqual(await verifier.verify(patched, result(patched)), { valid: true });
+  assert.equal((await verifier.verify({ ...c, gameVersion: "1.1.2" }, result(c))).valid, false);
   const restart = 1024 | (1024 << 11);
   assert.deepEqual(await verifier.verify(c, result(c, [[restart, ...track]], 1)), { valid: true });
   assert.equal((await verifier.verify(c, { ...result(c), primaryMetric: 9017 })).valid, false);
@@ -87,9 +90,10 @@ test("Two Places HTTP boards separate all levels, apply time/apples order, and r
     assert.equal((await call("/api/leaderboards/two-places?level=20")).status, 400);
     assert.equal((await call("/api/runs", "alice", { gameId: "two-places", mode: "ranked", level: -1 })).status, 400);
     const passport = (await call("/api/me")).body.passport;
-    assert.equal(passport.bestScores["two-places@1.1.0:completion_time_level_20"], 119);
+    assert.equal(passport.bestScores["two-places@1.1.1:completion_time_level_20"], 119);
     const raid = (await call("/api/admin/raids", "admin", { name: "Shuffled run", gameId: "two-places", communityId: "skrumpeys", objective: "score", maxAttempts: 3, startsAt: new Date(Date.now() - 1000).toISOString(), endsAt: new Date(Date.now() + 600_000).toISOString(), reward: { type: "none" } })).body.raid;
     assert.equal(raid.status, "open");
+    assert.equal(raid.gameVersion, "1.1.1");
     const a = await submit("alice", 19, 1, 9, raid.id, 50);
     const b = await submit("bob", 0, 2, 1, raid.id, 500);
     await submit("charlie", 0, 2, 2, raid.id, 1000);
@@ -100,6 +104,8 @@ test("Two Places HTTP boards separate all levels, apply time/apples order, and r
     const lobby = (await call(`/api/raids/${raid.id}`)).body;
     assert.deepEqual(lobby.leaderboard.map((e: any) => e.displayName), ["Dana", "Charlie", "Bob", "Alice"]);
     assert.deepEqual(lobby.twoPlacesGoal, { levels: 7, participants: 4 });
+    store.saveRaid({ ...raid, id: "old-version-event", gameVersion: "1.1.0", status: "draft" });
+    assert.equal((await call("/api/admin/raids/old-version-event/open", "admin", {})).status, 409, "old event cannot reopen against new physics");
   } finally { await new Promise<void>(resolve => server.close(() => resolve())); store.close(); }
 });
 
