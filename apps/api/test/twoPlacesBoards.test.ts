@@ -26,6 +26,9 @@ function result(c: GameRunConfig, tracks = [track], deaths = 0): GameRunResult {
 test("Two Places verifies per-level speedruns, counts restarts in time, and rejects forged levels/scores", async () => {
   const c = config(), verifier = createTwoPlacesBoardsVerifier();
   assert.deepEqual(await verifier.verify(c, result(c)), { valid: true });
+  const patched = { ...c, gameVersion: "1.1.1" };
+  assert.deepEqual(await verifier.verify(patched, result(patched)), { valid: true });
+  assert.equal((await verifier.verify({ ...c, gameVersion: "1.1.2" }, result(c))).valid, false);
   const restart = 1024 | (1024 << 11);
   assert.deepEqual(await verifier.verify(c, result(c, [[restart, ...track]], 1)), { valid: true });
   assert.equal((await verifier.verify(c, { ...result(c), primaryMetric: 9017 })).valid, false);
