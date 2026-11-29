@@ -116,10 +116,31 @@ export class ArcadeStore {
           (Date.parse(raid.endsAt) > Date.now() || (raid.funding && !raid.finalResult)));
         if (!liveRun && !liveRaid) {
           const origin = prior.manifest.entry.origin;
-          this.saveGame({ ...prior, manifest: { ...prior.manifest, ...game.manifest,
+          this.saveGame({ ...prior, manifest: { ...prior.manifest, ...game.manifest, version: "2.0.0",
             entry: { kind: "iframe", origin, url: new URL("/emonad-cabinet/v/2.0.0/", origin).href } },
             economy: prior.economy?.status === "enabled" ? prior.economy : game.economy, legacyImportRevision: 5 });
         }
+        continue;
+      }
+      // Owner-approved presentation releases. Assets are deployed before this
+      // switch. Preserve operator edits, issued runs, unsettled events and saves.
+      const presentation = prior?.manifest.id === "emonad-cabinet" && prior.manifest.version === "2.0.0"
+        ? { adapter: "mood-swings", version: "2.1.0" }
+        : prior?.manifest.id === "coindle" && prior.manifest.version === "1.1.0"
+        ? { adapter: "coindle-v2", version: "1.1.1" } : undefined;
+      if (prior && presentation) {
+        const entry = prior.manifest.entry;
+        if (prior.review?.approvedBy === "platform:legacy-import" && !prior.creatorId &&
+            prior.manifest.adapterId === presentation.adapter && entry?.kind === "iframe" &&
+            new URL(entry.url).origin === entry.origin && new URL(entry.url).pathname === `/${prior.manifest.id}/v/${prior.manifest.version}/`) {
+          const liveRun = (this.db.prepare("SELECT json FROM run_sessions WHERE game_id = ? AND consumed_at IS NULL").all(prior.manifest.id) as JsonRow[])
+            .some(row => { const expiry = Date.parse((JSON.parse(row.json) as GameRunConfig).expiresAt ?? ""); return !Number.isFinite(expiry) || expiry > Date.now(); });
+          const liveRaid = this.listRaids().some(raid => raid.gameId === prior.manifest.id && raid.status !== "settled" && raid.status !== "cancelled" &&
+            !(raid.status === "closed" && raid.finalResult && !raid.funding && !raid.entry && raid.reward.type === "none"));
+          if (!liveRun && !liveRaid) this.saveGame({ ...prior, manifest: { ...prior.manifest, version: presentation.version,
+            entry: { ...entry, url: new URL(`/${prior.manifest.id}/v/${presentation.version}/`, entry.origin).href } } });
+        }
+        // A subsequent restart retries a drained import; custom cabinets stay put.
         continue;
       }
       // RC crate-trap maintenance release. Never switch a cabinet while an

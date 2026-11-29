@@ -171,6 +171,8 @@ async function play(player: string, solves: number, wrongFirst: number, raidId?:
 }
 
 test("Coindle Passport Play ranks coins solved, then fewer guesses", async () => {
+  const original = store.getGame("coindle")!;
+  store.saveGame({ ...original, manifest: { ...original.manifest, version: "1.1.0" } });
   await play("rf-alice", 3, 2);
   await play("rf-bob", 3, 0, undefined, 1);
   await play("rf-dave", 3, 0);
@@ -185,7 +187,7 @@ test("Coindle Passport Play ranks coins solved, then fewer guesses", async () =>
     const combined = await api("/api/leaderboards/coindle");
     assert.equal(combined.body.entries.length, 5, "presentation release retains old standings");
     assert.equal(combined.body.entries[0].primaryMetric, 4);
-  } finally { store.saveGame(prior); }
+  } finally { store.saveGame(original); }
   assert.equal((await api("/api/coindle/rapid/00000000-0000-0000-0000-000000000000/start", { method: "POST" })).status, 404);
 });
 
