@@ -331,7 +331,7 @@ function leaderboard(store: ArcadeStore, gameId: string, mode: "ranked" | "raid"
   const skipV2 = rules?.format === skipRules.FORMAT;
   let results = store.listAcceptedResults(gameId, mode, raidId).filter((item) =>
     (objective === undefined || item.result.objective === objective) &&
-    (gameVersion === undefined || ((gameId === "emonad-cabinet" && moodGameVersion(gameVersion)) ? moodGameVersion(item.result.gameVersion) : item.result.gameVersion === gameVersion)) &&
+    (gameVersion === undefined || ((gameId === "emonad-cabinet" && moodGameVersion(gameVersion)) ? moodGameVersion(item.result.gameVersion) : (gameId === "coindle" && ["1.1.0", "1.1.1"].includes(gameVersion)) ? ["1.1.0", "1.1.1"].includes(item.result.gameVersion) : item.result.gameVersion === gameVersion)) &&
     (skipV2 && mode === "raid" ? item.result.gameVersion === "1.1.0" && item.result.rules?.format === skipRules.FORMAT : JSON.stringify(item.result.rules ?? {}) === JSON.stringify(rules ?? {})));
   if (skipV2 && mode === "raid") results = skipRaidResults(results);
   const best = new Map<string, AcceptedResult>();
