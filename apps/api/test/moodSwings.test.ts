@@ -81,7 +81,7 @@ test("Mood raid uses three attempts and one seed; best Mood then Good Vibes rank
   const origin=`http://127.0.0.1:${(server.address() as {port:number}).port}`;
   const api=async(path:string,body?:unknown,player="alice")=>{const r=await fetch(origin+path,{method:body?"POST":"GET",headers:{authorization:`Bearer local-demo:${player}`,"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,body:await r.json() as any};};
   const raid: Raid={id:"mood-raid",gameId:"emonad-cabinet",name:"Mood raid",communityId:"emonad",objective:"score",seed:"shared",maxAttempts:3,startsAt:new Date(Date.now()-10000).toISOString(),endsAt:new Date(Date.now()+60000).toISOString(),reward:{type:"none"},feeSplitBps:{prize:0,community:0,treasury:10000},status:"open",rules:{viewportWidth:390,viewportHeight:844}};
-  raid.gameVersion = "2.0.0";
+  raid.gameVersion = store.getGame("emonad-cabinet")!.manifest.version;
   store.saveRaid(raid);
   try {
     for(let i=0;i<3;i++){

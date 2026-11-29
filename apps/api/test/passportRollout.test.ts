@@ -26,8 +26,8 @@ for (const id of ["skip-to-10k", "two-places", "coindle"]) test(`${id} rollout d
     store.saveRaid(raid); restart(); assert.deepEqual(store.getGame(id), legacy, "even an ended raid must finalize first");
     store.saveRaid({ ...raid, status: "closed", finalResult: { finalizedAt: new Date().toISOString(), entries: [] } }); restart();
     const upgraded = store.getGame(id)!;
-    assert.equal(upgraded.manifest.version, id === "two-places" ? "1.1.1" : "1.1.0"); assert.equal(upgraded.manifest.adapterId, `${id}-v2`);
-    assert.equal(upgraded.manifest.entry?.url, `https://cart.example/${id}/v/${id === "two-places" ? "1.1.1" : "1.1.0"}/`);
+    assert.equal(upgraded.manifest.version, id === "two-places" || id === "coindle" ? "1.1.1" : "1.1.0"); assert.equal(upgraded.manifest.adapterId, `${id}-v2`);
+    assert.equal(upgraded.manifest.entry?.url, `https://cart.example/${id}/v/${id === "two-places" || id === "coindle" ? "1.1.1" : "1.1.0"}/`);
     assert.equal(upgraded.status, "paused"); assert.deepEqual(upgraded.economy, legacy.economy);
     assert.deepEqual(store.getOrCreatePassport("saved-player"), passport);
     assert.equal(store.listAcceptedResults(id, "ranked")[0].result.primaryMetric, 123);
@@ -60,7 +60,7 @@ test("Coindle rollout leaves creator cabinets, custom entries and unpaid funded 
     assert.deepEqual(store.getGame("coindle"), legacy, "finalized funded raids must settle before migration");
     assert.deepEqual(store.getRaid(raid.id), raid);
     store.saveRaid({ ...raid, status: "settled" }); restart();
-    assert.equal(store.getGame("coindle")!.manifest.version, "1.1.0");
+    assert.equal(store.getGame("coindle")!.manifest.version, "1.1.1");
     assert.deepEqual(store.getRaid(raid.id), { ...raid, status: "settled" }, "historical funding and results stay pinned");
   } finally { store.close(); rmSync(dir, { recursive: true, force: true }); }
 });
