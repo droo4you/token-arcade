@@ -175,3 +175,8 @@
   .player-portrait .cartridge-mount{min-height:0}
   .player-portrait .cartridge-frame.cartridge-portrait{max-width:none;height:calc(100dvh - 112px);min-height:0}
 }
+
+.game-share { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 14px; }
+.game-share span[role="status"]:empty { display: none; }
+.game-share label { display: grid; width: 100%; gap: 5px; }
+.game-share input { min-width: 0; padding: 10px; font: inherit; }

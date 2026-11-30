@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { randomBytes, randomUUID } from "node:crypto";
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
+import { gameShareHtml, shareGameId } from "./gameShare.ts";
 import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getAddress, isAddress, verifyMessage, type Address } from "viem";
@@ -429,7 +430,7 @@ function isLoopbackRpc(url?: string): boolean {
   } catch { return false; }
 }
 
-function serveStatic(request: IncomingMessage, response: ServerResponse, pathname: string, staticRoot: string): void {
+function serveStatic(request: IncomingMessage, response: ServerResponse, pathname: string, staticRoot: string, shareGame?: ReturnType<ArcadeStore["getGame"]>): void {
   if (request.method !== "GET" && request.method !== "HEAD") return respond(response, 405, { error: { code: "METHOD_NOT_ALLOWED", message: "Method not allowed" } });
   const root = resolve(staticRoot);
   const target = resolve(root, `.${decodeURIComponent(pathname)}`);
@@ -438,7 +439,9 @@ function serveStatic(request: IncomingMessage, response: ServerResponse, pathnam
   if (!existsSync(file)) return respond(response, 404, { error: { code: "NOT_FOUND", message: "Web build not found" } });
   const mime: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".ico": "image/x-icon", ".woff2": "font/woff2" };
   response.writeHead(200, { "content-type": mime[extname(file)] ?? "application/octet-stream" });
-  if (request.method === "HEAD") response.end(); else createReadStream(file).pipe(response);
+  if (request.method === "HEAD") response.end();
+  else if (shareGame && file === resolve(root, "index.html")) response.end(gameShareHtml(readFileSync(file, "utf8"), shareGame));
+  else createReadStream(file).pipe(response);
 }
 
 export function createArcadeServer(options: ApiOptions = {}): Server {
@@ -542,7 +545,11 @@ export function createArcadeServer(options: ApiOptions = {}): Server {
       const url = new URL(request.url ?? "/", "http://localhost");
       const path = url.pathname;
       const method = request.method ?? "GET";
-      if (!path.startsWith("/api/")) return serveStatic(request, response, path, staticRoot);
+      if (!path.startsWith("/api/")) {
+        const mode = url.searchParams.get("mode");
+        const gameId = mode === null || mode === "free" ? shareGameId(path) : undefined;
+        return serveStatic(request, response, path, staticRoot, gameId ? store.getGame(gameId) : undefined);
+      }
       response.setHeader("X-Request-Id", requestId);
       if (method === "POST" && /^\/api\/runs\/[^/]+\/diagnostics$/.test(path)) {
         const identity = await auth.authenticate(request);
