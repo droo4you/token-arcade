@@ -211,6 +211,7 @@
     const z0 = s.z; s.z += s.v * dt;
     s.y = rampY(s.z);
     if (s.cfg.rocket && s.cfg.rocket.guide) rocketFly(s, dt);
+    else if (s.cfg.rocket && s.cfg.rocket.descent) rocketFall(s, dt);
     for (const o of s.obstacles) {
       if (o.z > s.z + 3) break;
       if (o.hit || o.z < z0 - 3) continue;
@@ -235,7 +236,7 @@
       if (s.v >= C.CLEAR_V) {
         s.phase = 'sky'; s.gam = LAUNCH_GAM; s.vy = s.v * Math.sin(LAUNCH_GAM); s.y = C.RAMP_H; s.launchT = s.t;
         s.events.push({ e: 'launch', v: s.v });
-        if (s.cfg.rocket && !s.cfg.rocket.ignite && !s.cfg.rocket.guide) s.rkTick = s.tick + Math.round(s.cfg.rocket.delay / C.DT); // Starbase v1: clock starts at the ramp
+        if (s.cfg.rocket && !s.cfg.rocket.ignite && !s.cfg.rocket.guide && !s.cfg.rocket.descent) s.rkTick = s.tick + Math.round(s.cfg.rocket.delay / C.DT); // Starbase v1: clock starts at the ramp
       } else {
         s.phase = 'fall'; s.vy = 4; s.y = C.RAMP_H;
         s.events.push({ e: 'short', v: s.v });
@@ -261,6 +262,7 @@
     const overGap = z0 + C.SKY_CHUNK > C.ROAD_LEN && z0 < FAR_RIM();
     const yMin = overGap ? -C.CANYON_DEPTH + 18 : 8;
     const A = s.cfg, D = A.density, ceil = A.ceil, mainTop = A.bands[A.bands.length - 1].top;
+    const yHi = A.rewardMaxY != null ? Math.min(ceil, A.rewardMaxY) : ceil; // optional cap so ceiling-camping can't farm rings/cans
     const density = Math.min(D.max, D.base + Math.floor(i / D.rampChunks) + (r() < D.extraP ? 1 : 0));
     const placed = [];
     for (let k = 0; k < density * 3 && placed.length < density; k++) {
@@ -284,32 +286,32 @@
     for (const o of placed) {
       const roll = r(), side = r() < 0.5 ? 1 : -1;
       if (roll < 0.45) { // boost ring above/below the hazard
-        const d = o.r + C.RING_R + RING_GAP + swayY(o), ry = clamp(o.y + side * d, yMin, s.cfg.ceil - 6);
+        const d = o.r + C.RING_R + RING_GAP + swayY(o), ry = clamp(o.y + side * d, yMin, yHi - 6);
         if (Math.abs(ry - o.y) >= d - 1e-9) s.rings.push({ x: o.x, y: ry, z: o.z, taken: false, risky: true, host: o.type, phase: o.phase });
       } else if (roll < 0.75) { // AIR can tucked against it
-        const d = o.r + CAN_GAP + swayY(o), cy = clamp(o.y + side * d, yMin, s.cfg.ceil - 5);
+        const d = o.r + CAN_GAP + swayY(o), cy = clamp(o.y + side * d, yMin, yHi - 5);
         if (Math.abs(cy - o.y) >= d - 1e-9) s.skyPickups.push({ type: 'air', x: o.x, y: cy, z: o.z, taken: false, risky: true, phase: o.phase });
       }
     }
     if (r() < 0.32) { // dive gate: three rings stepping down
       const gx = (r() * 2 - 1) * C.SKY_X * 0.6, gz = z0 + r() * C.SKY_CHUNK * 0.5;
       for (let k = 0; k < 3; k++) {
-        const ring = { x: gx, y: clamp(s.y - 6 - k * 7, yMin + 4, s.cfg.ceil - 6), z: gz + k * 30, taken: false, risky: false, gate: k };
+        const ring = { x: gx, y: clamp(s.y - 6 - k * 7, yMin + 4, yHi - 6), z: gz + k * 30, taken: false, risky: false, gate: k };
         if (clearOf(ring.x, ring.y, ring.z, C.RING_R)) s.rings.push(ring);
       }
     }
     if (r() < 0.5) {
-      const p = { type: r() < 0.3 ? 'air' : 'orb', z: z0 + r() * C.SKY_CHUNK, x: (r() * 2 - 1) * 18, y: clamp(s.y + (r() - 0.3) * 30, yMin, s.cfg.ceil - 5), taken: false };
+      const p = { type: r() < 0.3 ? 'air' : 'orb', z: z0 + r() * C.SKY_CHUNK, x: (r() * 2 - 1) * 18, y: clamp(s.y + (r() - 0.3) * 30, yMin, yHi - 5), taken: false };
       if (clearOf(p.x, p.y, p.z, 2.6)) s.skyPickups.push(p);
     }
     // Optional high-band rewards (level air.high). Own RNG stream so the main chunk draws above stay identical.
     // Only when already flying high, so it rewards the float without luring low Mach dives upward.
     if (A.high && s.y >= A.high.minY - (A.high.reach || 50)) {
-      const H = A.high, h = rng((s.seed + 0x9e3779 + i * 104729) >>> 0), hy = () => H.minY + h() * Math.max(0, ceil - 8 - H.minY);
+      const H = A.high, h = rng((s.seed + 0x9e3779 + i * 104729) >>> 0), hy = () => H.minY + h() * Math.max(0, yHi - 8 - H.minY);
       if (h() < H.ringLine) { // gentle line of 3 rings, drifting a few meters, easy to thread with the magnet
         const gx = (h() * 2 - 1) * C.SKY_X * 0.5, gz = z0 + h() * C.SKY_CHUNK * 0.5, y0 = hy(), dy = (h() - 0.5) * 8;
         for (let k = 0; k < 3; k++) {
-          const ring = { x: gx, y: clamp(y0 + k * dy, H.minY, ceil - 6), z: gz + k * 28, taken: false, risky: false, high: true };
+          const ring = { x: gx, y: clamp(y0 + k * dy, H.minY, yHi - 6), z: gz + k * 28, taken: false, risky: false, high: true };
           if (clearOf(ring.x, ring.y, ring.z, C.RING_R)) s.rings.push(ring);
         }
       }
@@ -322,9 +324,9 @@
       const Bk = A.back, b = rng((s.seed + 0x3c6ef372 + i * 49979687) >>> 0);
       if (b() < Bk.ringLine) {
         const gx = (b() * 2 - 1) * 10, gz = z0 + b() * C.SKY_CHUNK * 0.4;
-        for (let k = 0; k < Bk.rings; k++) { const ring = { x: gx, y: clamp(s.y - 3 - k * 2.5, yMin + 4, ceil - 6), z: gz + k * 30, taken: false, risky: false, back: true }; if (clearOf(ring.x, ring.y, ring.z, C.RING_R)) s.rings.push(ring); }
+        for (let k = 0; k < Bk.rings; k++) { const ring = { x: gx, y: clamp(s.y - 3 - k * 2.5, yMin + 4, yHi - 6), z: gz + k * 30, taken: false, risky: false, back: true }; if (clearOf(ring.x, ring.y, ring.z, C.RING_R)) s.rings.push(ring); }
       }
-      if (b() < Bk.can) { const p = { type: 'air', z: z0 + b() * C.SKY_CHUNK, x: (b() * 2 - 1) * 10, y: clamp(s.y - 4 + b() * 6, yMin + 3, ceil - 5), taken: false, back: true }; if (clearOf(p.x, p.y, p.z, 2.6)) s.skyPickups.push(p); }
+      if (b() < Bk.can) { const p = { type: 'air', z: z0 + b() * C.SKY_CHUNK, x: (b() * 2 - 1) * 10, y: clamp(s.y - 4 + b() * 6, yMin + 3, yHi - 5), taken: false, back: true }; if (clearOf(p.x, p.y, p.z, 2.6)) s.skyPickups.push(p); }
     }
     // Updraft columns (level air.updraft): thermals rising off the canyon floor and the far rim. Own RNG stream.
     // Condors ride them: some columns carry a circling condor, so the free lift has a price.
@@ -372,8 +374,9 @@
   function rocketAt(s, tick) {
     const R = s.cfg.rocket; if (!R) return null;
     const tau = s.rkTick == null ? 0 : Math.max(0, ((tick == null ? s.tick : tick) - s.rkTick) * C.DT);
-    const z = C.ROAD_LEN + R.z, yB = R.guide ? (s.rkY != null ? s.rkY : R.base) : R.base + 0.5 * (s.rkAcc != null ? s.rkAcc : R.acc) * tau * tau + R.vy0 * tau;
-    return { x: R.x, z, r: R.r, h: R.h, yB, yT: yB + R.h, tau, lit: tau > 0, plume: tau > 0 ? Math.min(R.plume.len, 20 + tau * 60) : 0 };
+    const z = C.ROAD_LEN + R.z, yB = (R.guide || R.descent) ? (s.rkY != null ? s.rkY : (R.descent ? R.descent.startY : R.base)) : R.base + 0.5 * (s.rkAcc != null ? s.rkAcc : R.acc) * tau * tau + R.vy0 * tau;
+    const lit = tau > 0 && !s.rkCaught, plume = !lit ? 0 : (R.descent ? Math.min(R.plume.len, 30 + tau * 80) : Math.min(R.plume.len, 20 + tau * 60));
+    return { x: R.x, z, r: R.r, h: R.h, yB, yT: yB + R.h, tau, lit, plume, caught: !!s.rkCaught };
   }
   /* Plume radius at d metres below the nozzle (0 outside the plume). */
   function plumeR(R, d) { return R.plume.r0 + d * R.plume.spread; }
@@ -486,9 +489,39 @@
     const a = tau < G.slowT ? G.a0 : G.aMax;
     s.rkVy = Math.max(0, s.rkVy + clamp(want - s.rkVy, -a * dt, a * dt)); s.rkY += s.rkVy * dt;
   }
+  /* Guided descent (air.rocket.descent, Starbase Catch): landing burn lights `startBefore` m before the ramp. The
+     booster then steers its descent so its body crosses the car's line on the way in (nozzle `cross` m relative to
+     mid-body targeting), commits to `catchY` in the last `commit` m, and holds there once it's slow and close
+     enough (event `caught`). Never used on Starbase (which has `guide`, not `descent`). */
+  function rocketFall(s, dt) {
+    const R = s.cfg.rocket, D = R.descent;
+    if (s.rkTick == null) { if (s.z < C.ROAD_LEN - D.startBefore) return; s.rkTick = s.tick; s.rkY = D.startY; s.rkVy = D.vy0 || 0; s.events.push({ e: 'burn' }); }
+    if (s.rkCaught) { s.rkY = D.catchY; s.rkVy = 0; return; }
+    const ahead = C.ROAD_LEN + R.z - s.z, road = s.phase === 'road';
+    const fwd = Math.max(20, road ? s.v : Math.max(8, s.m * Math.cos(s.gam)));
+    const tau = (s.tick - s.rkTick) * C.DT;
+    let wantY = D.catchY;
+    if (ahead > D.commit) {
+      const carY = road ? D.roadY : s.y;
+      wantY = Math.max(D.catchY, carY + (D.cross || 0) - R.h * 0.45);
+    }
+    if (ahead <= D.commit + 160) {
+      const u = clamp((D.commit + 160 - ahead) / 160, 0, 1);
+      wantY = wantY + (D.catchY - wantY) * u * u;
+    }
+    const tt = Math.max(0.5, ahead > 0 ? ahead / fwd : 1.2);
+    const wantV = clamp((wantY - s.rkY) / tt, -D.vMax, D.vUp || 6);
+    const a = tau < D.slowT ? D.a0 : D.aMax;
+    s.rkVy += clamp(wantV - s.rkVy, -a * dt, a * dt); s.rkY += s.rkVy * dt;
+    if (s.rkY < D.catchY) { s.rkY = D.catchY; s.rkVy = Math.max(0, s.rkVy); }
+    if (s.rkY <= D.catchY + (D.catchTol || 3) && s.rkVy > -(D.catchV || 12) && ahead <= (D.catchAhead == null ? 80 : D.catchAhead)) {
+      s.rkY = D.catchY; s.rkVy = 0; s.rkCaught = true; s.events.push({ e: 'caught' });
+    }
+  }
   function rocketStep(s, dt) {
     const R = s.cfg.rocket; s.inPlume = false;
     if (R.guide) rocketFly(s, dt);
+    if (R.descent) rocketFall(s, dt);
     // Booster Chunks (air.rocket.chunks): debris shed off the stack, dropped once on the open side next to the body as you
     // close in; grabbing one gives `dur` s of strong forward thrust.
     const B = R.chunks;
@@ -501,6 +534,18 @@
           const z = C.ROAD_LEN + R.z + B.dz[k], y = clamp(s.y + B.dy[k], 6, s.cfg.ceil - 6);
           s.skyPickups.push({ type: 'booster', x: R.x - R.r - B.gap[k], y, z, taken: false, risky: true });
         }
+      }
+    }
+    // Catch Boost (air.rocket.surge, Starbase Catch): one pickup on the open side of the descending booster.
+    const U = R.surge;
+    if (U) {
+      if (s.surgeT > 0) { s.m = Math.min(C.M_MAX, s.m + U.acc * dt); s.surgeT = Math.max(0, s.surgeT - dt); }
+      const ahead = C.ROAD_LEN + R.z - s.z;
+      if (!s.rkSurge && s.rkTick != null && ahead <= U.spawnAt) {
+        s.rkSurge = true;
+        const k = rocketAt(s), mid = (k.yB + k.yT) * 0.5, cap = s.cfg.rewardMaxY != null ? s.cfg.rewardMaxY : s.cfg.ceil;
+        const y = clamp(clamp(s.y + (U.dy || 0), mid - 16, mid + 16), 8, cap - 6);
+        s.skyPickups.push({ type: 'surge', x: R.x - R.r - (U.gap || 7), y, z: C.ROAD_LEN + R.z + (U.dz || 0), taken: false, risky: true });
       }
     }
     // Proximity ignition (air.rocket.ignite): lights when you are within `dist` m along the track AND at most `ttr` s out
@@ -658,6 +703,7 @@
         p.taken = true;
         if (p.type === 'air') { s.air++; s.counts.air++; s.pts.pickups += C.AIR_PTS; s.events.push({ e: 'air', risky: !!p.risky, n: s.air }); }
         else if (p.type === 'booster') { const B = s.cfg.rocket.chunks; s.boosterT = B.dur; s.counts.boosters = (s.counts.boosters || 0) + 1; s.pts.pickups += B.pts; s.events.push({ e: 'booster' }); }
+        else if (p.type === 'surge') { const U = s.cfg.rocket.surge; s.surgeT = U.dur; s.counts.surges = (s.counts.surges || 0) + 1; s.pts.pickups += U.pts; s.events.push({ e: 'surge' }); }
         else { s.counts.orbs++; s.m = Math.min(C.M_MAX, s.m + C.COIN_V); s.pts.pickups += C.ORB_PTS; s.events.push({ e: 'orb' }); }
       }
     }
@@ -707,7 +753,8 @@
     if (s.cfg.gorge && !pastRim && s.y < 0) { const th2 = s.drafts.find(d => d.gorge && d.z > s.z && d.z - s.z < fwd * 3 && d.gain < d.max); if (th2) { tx = th2.x; ty = Math.max(ty, s.y); } }
     if (s.cfg.rocket) { const k = rocketAt(s), R = s.cfg.rocket, tt = (k.z - s.z) / fwd; // Starbase: pass on the open (left) side, wide of the plume
       if (tt > -0.3 && tt < 3.5) { const d = Math.max(0, k.yB - s.y); tx = Math.min(tx, k.x - (k.r + (k.lit && d < k.plume ? plumeR(R, d) + R.plume.edge * 0.5 : 4) + 6));
-      const ch = R.chunks && s.skyPickups.find(p => p.type === 'booster' && !p.taken && p.z > s.z && (p.z - s.z) / fwd < 2.5); if (ch && Math.abs(ch.y - s.y) < 6) tx = ch.x; } }
+      const ch = R.chunks && s.skyPickups.find(p => p.type === 'booster' && !p.taken && p.z > s.z && (p.z - s.z) / fwd < 2.5); if (ch && Math.abs(ch.y - s.y) < 6) tx = ch.x;
+      const sg = R.surge && s.skyPickups.find(p => p.type === 'surge' && !p.taken && p.z > s.z && (p.z - s.z) / fwd < 2.5); if (sg && Math.abs(sg.y - s.y) < 10) tx = sg.x; } }
     const th = threats(s).filter(t => t.tt < 1.1)[0];
     if (th) { tx = th.x >= s.x ? th.x - th.o.r - 6 : th.x + th.o.r + 6; ty = th.y > s.y ? th.y - th.o.r - 6 : th.y + th.o.r + 6; }
     i.steer = clamp((tx - s.x) * 0.3, -1, 1);

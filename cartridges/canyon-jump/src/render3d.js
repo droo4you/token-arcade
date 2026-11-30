@@ -19,7 +19,7 @@ import { buildCar } from './3d/car.js';
 import * as P from './3d/props.js';
 import { createParticles, createClouds, createStreaks } from './3d/fx.js';
 import { clamp, damp, lerp, smooth, rng } from './3d/util.js';
-import { makeBend, bendScene, buildStarbase } from './3d/starbase.js';
+import { makeBend, bendScene, buildStarbase, buildStarbaseCatch } from './3d/starbase.js';
 
 const S = window.CJSim, C = S.C, LV = window.CJLevels;
 const params = new URLSearchParams(location.search);
@@ -105,7 +105,8 @@ function init() {
     air: pool(P.airCan(), glowMat(level.pickups.air, 1.8), 64),
   };
   // Starbase Booster Chunk: a jagged white-hot shard (distinct from the round orb and the AIR can)
-  if (level.air?.rocket) { const g = new THREE.IcosahedronGeometry(1.15, 0); g.scale(1.5, 0.7, 1); PK.booster = pool(g, glowMat('#ff7a1a', 2.6), 8); }
+  if (level.air?.rocket?.chunks) { const g = new THREE.IcosahedronGeometry(1.15, 0); g.scale(1.5, 0.7, 1); PK.booster = pool(g, glowMat('#ff7a1a', 2.6), 8); }
+  if (level.air?.rocket?.surge) { const g = new THREE.BoxGeometry(0.35, 2.4, 1.8); PK.surge = pool(g, glowMat('#7dffbf', 2.8), 4); }
   const padTex = P.padTexture();
   const padMat = new THREE.MeshBasicMaterial({ map: padTex, color: new THREE.Color(level.pickups.pad).multiplyScalar(2.6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, fog: true });
   const padGeo = new THREE.PlaneGeometry(2.9, 7.5); padGeo.rotateX(-Math.PI / 2);
@@ -163,8 +164,9 @@ function init() {
   const HALO = { orb: pool(haloGeo, haloMat(level.pickups.orb), 256, false), air: pool(haloGeo, haloMat(level.pickups.air), 64, false) };
   HALO.orb.renderOrder = HALO.air.renderOrder = 3;
   if (PK.booster) { HALO.booster = pool(haloGeo, haloMat('#ff8a2a'), 8, false); HALO.booster.renderOrder = 3; }
+  if (PK.surge) { HALO.surge = pool(haloGeo, haloMat('#7dffbf'), 4, false); HALO.surge.renderOrder = 3; }
   // Level 3 (Starbase): launch site + plume + starfield, and the render-only winding road (every built-in material bends).
-  const site = level.air?.rocket ? buildStarbase(level, S, scene) : null;
+  const site = level.air?.rocket ? (level.air.rocket.descent ? buildStarbaseCatch(level, S, scene) : buildStarbase(level, S, scene)) : null;
   const bend = makeBend(level), bx = z => bend ? bend.B(z) : 0;
   if (bend) bendScene(scene, bend, [fx.material], car.group);
 
@@ -173,7 +175,7 @@ function init() {
   function putBill(mesh, x, y, z, s = 1) { o3.position.set(x, y, -z); o3.quaternion.copy(camera.quaternion); o3.scale.setScalar(s); o3.updateMatrix(); mesh.setMatrixAt(mesh.count++, o3.matrix); o3.rotation.set(0, 0, 0); }
 
   function updateDynamic(s, t) {
-    for (const k in OB) OB[k].count = 0; for (const k in PK) PK[k].count = 0; for (const k in SK) SK[k].count = 0; HALO.orb.count = HALO.air.count = 0; if (HALO.booster) HALO.booster.count = 0;
+    for (const k in OB) OB[k].count = 0; for (const k in PK) PK[k].count = 0; for (const k in SK) SK[k].count = 0; HALO.orb.count = HALO.air.count = 0; if (HALO.booster) HALO.booster.count = 0; if (HALO.surge) HALO.surge.count = 0;
     const z0 = s.z - 30, z1 = s.z + 700;
     for (const o of s.obstacles) {
       if (o.z < z0) continue; if (o.z > z1) break;
@@ -196,6 +198,7 @@ function init() {
       if (p.taken || p.z < z0 || p.z > z1) continue;
       if (p.type === 'air') { put(PK.air, p.x, p.y, p.z, t * 2.2, 0, 0, 1.6); putBill(HALO.air, p.x, p.y, p.z, 2); }
       else if (p.type === 'booster') { if (PK.booster) { put(PK.booster, p.x, p.y + Math.sin(t * 4 + p.z) * 0.3, p.z, t * 3.1, t * 2.3, 0.4, 1.3); putBill(HALO.booster, p.x, p.y, p.z, 4.2); } }
+      else if (p.type === 'surge') { if (PK.surge) { put(PK.surge, p.x, p.y + Math.sin(t * 4 + p.z) * 0.25, p.z, 0.3, t * 1.8, Math.sin(t * 2) * 0.2, 1.15); putBill(HALO.surge, p.x, p.y, p.z, 4.4); } }
       else { put(PK.orb, p.x, p.y, p.z, t * 3, 0, 0, 1.6); putBill(HALO.orb, p.x, p.y, p.z, 1.6); }
     }
     for (const o of s.sky) {
@@ -350,8 +353,10 @@ function init() {
       // Starbase: within ~800 m of a lit stack the gaze is pulled toward it (render only), so liftoff stays on screen even
       // in a steep climb; this also cancels the starfield tilt until you are past it.
       let rkW = 0;
-      if (level.air?.rocket && s.rkTick != null) { const k = S.rocketAt(s), ahead = k.z - s.z; rkW = (1 - smooth(500, 800, ahead)) * smooth(-40, 80, ahead);
-        if (rkW > 0) { const dx = k.x - s.x, dy = clamp(k.yB + 50, k.yB, k.yT) - s.y, dz = Math.max(30, ahead), n = Math.hypot(dx, dy, dz), w = rkW * 0.55;
+      if (level.air?.rocket && s.rkTick != null) { const k = S.rocketAt(s), ahead = k.z - s.z, descent = !!level.air.rocket.descent, far = descent ? 2000 : 800;
+        rkW = (1 - smooth(500, far, ahead)) * smooth(descent ? -140 : -40, descent ? 40 : 80, ahead);
+        if (rkW > 0) { const mid = descent ? (k.caught ? k.yB + k.h * 0.55 : clamp(k.yB + 30, k.yB, k.yT)) : clamp(k.yB + 50, k.yB, k.yT);
+          const dx = k.x - s.x, dy = mid - s.y, dz = descent ? ahead : Math.max(30, ahead), n = Math.hypot(dx, dy, Math.max(20, Math.abs(dz))), w = rkW * (descent ? 0.7 : 0.55);
           lx += (s.x + dx / n * 22 - lx) * w; ly += (s.y + dy / n * 22 - ly) * w; lz += (s.z + dz / n * 22 - lz) * w; } }
       if (level.time.space) { const k = smooth(level.time.space.y0, level.time.space.y1, s.y || 0) * (1 - rkW); ly += k * 16; fov += k * 6; }
       // Gorge levels: over the gap, tilt the look point down a little and widen so the canyon below stays in frame
@@ -362,6 +367,7 @@ function init() {
       // Straightaway chase: back and up far enough that rows of obstacles read well ahead (phase 3: ~+45% distance,
       // ~2x height, look point 21 m down the road, tilted down so the road ahead fills more of the screen), the car still big enough to read its lane. Blends into the run-up/ramp cam.
       tx = s.x * 0.55; ty = (s.y || 0) + 4.5 + runUp * 2.2 + spdK * 0.3; tz = s.z - 9.4 - spdK * 1.3 - runUp * 3; lx = s.x * 0.75; ly = (s.y || 0) + 0.1; lz = s.z + 21 - runUp * 3; fov = 55 + spdK * 9;
+      if (level.air?.rocket?.descent && s.rkTick != null) { const k = S.rocketAt(s), ahead = k.z - s.z; if (ahead > 200 && ahead < 2200) { const w = (1 - smooth(1600, 2200, ahead)) * smooth(200, 500, ahead); ly += 14 * w; lz += 8 * w; } }
     }
     fov += (G.fovKick || 0) * 10 + (G.boostT || 0) * 4;
     ty -= (G.camDip || 0) * 1.2;
@@ -537,7 +543,8 @@ function init() {
     else if (ev.e === 'land') for (let i = 0; i < 48; i++) { const a = (i / 48) * Math.PI * 2; fx.emit({ x: x + Math.cos(a), y: 0.3, z: z + Math.sin(a), vx: Math.cos(a) * 12, vz: Math.sin(a) * 12, vy: 1.2, jitter: 2, life: 1.3, s0: 1, s1: 4, color: pal.sandLight, alpha: 0.5, drag: 1.6 }); }
     else if (ev.e === 'stab') { const { x: cx, y: cy, z: cz } = car.group.position;
       for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; fx.emit({ x: cx + Math.cos(a) * 1.1, y: cy + 0.5 + Math.sin(a) * 0.5, z: cz, vx: carVel.x + Math.cos(a) * 10, vy: carVel.y + Math.sin(a) * 6, vz: carVel.z * 0.95, jitter: 2, life: 0.4, s0: 0.25, s1: 1.2, color: '#ffffff', hdr: 1.6, alpha: 0.75, drag: 0.8 }); } }
-    else if (ev.e === 'boost' || ev.e === 'mach') fx.emit({ x, y: y + 0.6, z: z + 2.2, vz: 10, jitter: 5, jitterY: 3, life: 0.6, s0: 0.5, s1: 0.1, color: ev.e === 'mach' ? '#ffffff' : level.pickups.air, hdr: 3, drag: 2 }, ev.e === 'mach' ? 60 : 26);
+    else if (ev.e === 'boost' || ev.e === 'mach' || ev.e === 'surge') fx.emit({ x, y: y + 0.6, z: z + 2.2, vz: 10, jitter: 5, jitterY: 3, life: 0.6, s0: 0.5, s1: 0.1, color: ev.e === 'mach' ? '#ffffff' : ev.e === 'surge' ? '#7dffbf' : level.pickups.air, hdr: 3, drag: 2 }, ev.e === 'mach' ? 60 : 26);
+    else if (ev.e === 'caught' && s.cfg?.rocket) { const R = s.cfg.rocket, zx = R.x, zy = (R.descent?.catchY || R.base) + 6, zz = -(C.ROAD_LEN + R.z); for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2; fx.emit({ x: zx + Math.cos(a) * 6, y: zy, z: zz + Math.sin(a) * 6, vx: Math.cos(a) * 22, vy: 6, vz: Math.sin(a) * 22, jitter: 4, life: 1.0, s0: 2.2, s1: 8, color: '#fff3c0', hdr: 2.6, alpha: 0.7, drag: 0.9 }); } }
   }
   const api = { ready: true, post: false, levels: LEVELS, gov, render, event, stats, level, renderer, scene, camera, car, debugCam: null, reset() { fx.clear(); cam.init = false; carPrev = null; } };
   window.CJRender3D = api;

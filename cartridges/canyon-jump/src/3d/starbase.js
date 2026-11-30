@@ -159,3 +159,115 @@ export function buildStarbase(level, S, scene) {
     },
   };
 }
+
+/* ---------- Starbase Catch (level 4): descending Super Heavy + Mechazilla ----------
+   Separate builder so the launch-site visuals (stack, static arms, Roadster) stay untouched.
+   Chopsticks, floodlights, landing-burn plume and the catch flash are render-only. */
+function boosterOnly(R) {
+  const g = new THREE.Group(), st = steel(), dark = new THREE.MeshStandardMaterial({ color: '#2a2c30', metalness: 0.4, roughness: 0.6 });
+  const r = R.r, h = R.h;
+  const boost = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 32, 1), st); boost.position.y = h / 2; g.add(boost);
+  const soot = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.006, r * 1.012, h * 0.28, 32, 1, true), dark); soot.position.y = h * 0.14; g.add(soot);
+  for (let k = 1; k < 10; k++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.004, 0.08, 4, 32), st); ring.rotation.x = Math.PI / 2; ring.position.y = k * h / 10; g.add(ring); }
+  const fins = [];
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2 + Math.PI / 4, fin = new THREE.Mesh(new THREE.BoxGeometry(3.6, 4.2, 0.32), dark);
+    fin.position.set(Math.cos(a) * (r + 1.7), h - 4, Math.sin(a) * (r + 1.7)); fin.rotation.y = -a + Math.PI / 2; g.add(fin); fins.push({ mesh: fin, a });
+  }
+  const inter = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.98, r, 1.4, 32, 1), dark); inter.position.y = h - 0.4; g.add(inter);
+  const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1.05, 1.8, 12, 1, true), dark);
+  for (let k = 0; k < 13; k++) { const a = k / 13 * Math.PI * 2, rr = k < 3 ? 1.15 : r * 0.68; const m = bell.clone(); m.position.set(Math.cos(a) * rr, -0.85, Math.sin(a) * rr); g.add(m); }
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.userData.fins = fins;
+  return g;
+}
+function mechazilla(R, mountY) {
+  const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: '#3a3c42', metalness: 0.6, roughness: 0.55 }), T = R.tower;
+  const H = T.h, w = T.r * 2, armY = T.armY != null ? T.armY : Math.max(40, (R.descent?.catchY || R.base) + R.h * 0.72);
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(1.1, H, 1.1), dark); leg.position.set(sx * (w / 2 - 0.5), H / 2, sz * (w / 2 - 0.5)); g.add(leg); }
+  for (let y = 4; y < H; y += 8) for (const ry of [0, Math.PI / 2]) { const br = new THREE.Mesh(new THREE.BoxGeometry(w, 0.45, 0.45), dark); br.rotation.y = ry;
+    for (const sz of [-1, 1]) { const b2 = br.clone(); if (ry) b2.position.set(sz * (w / 2 - 0.5), y, 0); else b2.position.set(0, y, sz * (w / 2 - 0.5)); g.add(b2); } }
+  // chopsticks: two tong arms pivoted at the tower, reaching toward the booster (local -X). Open = splayed, closed = clamped.
+  const reach = T.x - 0.8, arms = [];
+  for (const side of [-1, 1]) {
+    const pivot = new THREE.Group(); pivot.position.set(-w / 2 + 0.4, armY, side * 2.2);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(reach, 2.2, 1.5), dark); beam.position.x = -reach / 2; pivot.add(beam);
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(4.2, 5.5, 2.4), new THREE.MeshStandardMaterial({ color: '#5a616c', metalness: 0.55, roughness: 0.5 }));
+    pad.position.set(-reach + 1.2, 0, 0); pivot.add(pad);
+    // inner contact strip so the clamp reads clearly when closed
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(0.4, 6.2, 2.6), new THREE.MeshStandardMaterial({ color: '#d8c878', metalness: 0.4, roughness: 0.4, emissive: '#a08040', emissiveIntensity: 0.35 }));
+    lip.position.set(-reach + 2.8, 0, -side * 0.4); pivot.add(lip);
+    g.add(pivot); arms.push(pivot);
+  }
+  // floodlights: warm lamps at the crown and mid-tower, plus additive cones down the pad
+  const lamps = [];
+  const lampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe8b0').multiplyScalar(3.2) });
+  for (const [x, z, y] of [[-w / 2, -w / 2, H - 2], [w / 2, -w / 2, H - 2], [-w / 2, w / 2, H - 2], [w / 2, w / 2, H - 2], [0, 0, H + 0.6]]) {
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 6), lampMat); lamp.position.set(x, y, z); g.add(lamp); lamps.push(lamp);
+  }
+  const coneMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe2a0').multiplyScalar(0.55), transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true });
+  const cones = [];
+  for (const [x, z] of [[-w / 2, -w / 2], [w / 2, -w / 2], [-w / 2, w / 2], [w / 2, w / 2]]) {
+    const cg = new THREE.ConeGeometry(18, 42, 16, 1, true); cg.translate(0, -21, 0);
+    const cone = new THREE.Mesh(cg, coneMat.clone()); cone.position.set(x, H - 2, z); cone.rotation.x = 0.25 * Math.sign(z || 1); g.add(cone); cones.push(cone);
+  }
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 2, 2.4, w + 2), dark); cap.position.y = H + 1.2; g.add(cap);
+  g.traverse(o => { if (o.isMesh && o.material && !o.material.transparent) { o.castShadow = true; o.receiveShadow = true; } });
+  g.position.set(T.x, mountY, T.dz || 0);
+  return { group: g, arms, cones, armY };
+}
+export function buildStarbaseCatch(level, S, scene) {
+  const C = S.C, R = level.air.rocket, T = level.time.space || { y0: 180, y1: 560 };
+  const site = new THREE.Group(); site.position.set(R.x, 0, -(C.ROAD_LEN + R.z)); scene.add(site);
+  site.add(mount(R, C.CANYON_DEPTH));
+  const mz = mechazilla(R, 0); site.add(mz.group);
+  const ship = boosterOnly(R); site.add(ship);
+  const fadeTex = canvasTex(8, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.22, 'rgba(255,255,255,0.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+  const outerMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb060').multiplyScalar(1.5), map: fadeTex, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true });
+  const coreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#e8f4ff').multiplyScalar(2.8), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: true });
+  const PL = R.plume.len, pc = new THREE.CylinderGeometry(R.plume.r0, R.plume.r0 + R.plume.spread * PL, PL, 32, 8, true); pc.translate(0, -PL / 2, 0);
+  const outer = new THREE.Mesh(pc, outerMat), core = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 12, 1, true), coreMat); core.geometry.translate(0, -0.5, 0);
+  site.add(outer, core);
+  // Catch shockwave: expanding additive ring + a brief light flash at the chopsticks
+  const shockMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff3c0').multiplyScalar(2.2), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true });
+  const shock = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 48), shockMat); shock.rotation.x = -Math.PI / 2; shock.visible = false; site.add(shock);
+  const flash = new THREE.PointLight('#fff4c8', 0, 220, 1.6); flash.position.set(0, (R.descent?.catchY || R.base) + R.h * 0.5, 0); site.add(flash);
+  let catchT = null, wasCaught = false;
+  const OPEN = 0.62; // radians of splay when the arms are open
+  return {
+    site,
+    update(s, t, fx, camY, sky, fog, L) {
+      const rk = S.rocketAt(s);
+      ship.position.y = rk.yB;
+      // grid fins cant a little while descending, flatten once caught
+      const cant = rk.caught ? 0 : (rk.lit ? 0.28 : 0.12);
+      for (const f of ship.userData.fins) f.mesh.rotation.z = cant;
+      const close = rk.caught ? 1 : (rk.lit ? clamp(1 - (rk.yB - (R.descent?.catchY || R.base)) / 90, 0, 1) : 0);
+      const ang = OPEN * (1 - close * close * (3 - 2 * close));
+      mz.arms[0].rotation.y = -ang; mz.arms[1].rotation.y = ang;
+      // floodlight cones breathe slightly
+      for (const c of mz.cones) c.material.opacity = 0.11 + Math.sin(t * 2.1 + c.position.x) * 0.03;
+      const lit = rk.lit && rk.plume > 0, flick = 0.9 + Math.sin(t * 37) * 0.05 + Math.sin(t * 61) * 0.05;
+      outer.visible = core.visible = lit;
+      if (lit) {
+        const len = rk.plume; outer.position.set(0, rk.yB, 0); outer.scale.set(1, len / PL, 1);
+        core.position.set(0, rk.yB, 0); core.scale.set(R.plume.r0 * 0.5 * flick, Math.min(len, 36) * flick, R.plume.r0 * 0.5 * flick);
+        outerMat.opacity = 0.58; coreMat.opacity = 0.95;
+        if (fx && L.fx > 0.2 && Math.random() < 0.75 * L.fx) fx.emit({ x: R.x, y: rk.yB - 2, z: -(C.ROAD_LEN + R.z), vy: -36, jitter: 2, life: 0.5, s0: 2.5, s1: 8, color: '#ffe8c0', hdr: 2.8, alpha: 0.65, drag: 0.4 });
+      }
+      if (rk.caught && !wasCaught) {
+        wasCaught = true; catchT = t;
+        shock.position.set(0, (R.descent?.catchY || R.base) + 2, 0); shock.visible = true;
+        if (fx) for (let k = 0; k < 18; k++) { const a = k / 18 * Math.PI * 2; fx.emit({ x: R.x + Math.cos(a) * 8, y: (R.descent?.catchY || R.base) + 6, z: -(C.ROAD_LEN + R.z) + Math.sin(a) * 8, vx: Math.cos(a) * 28, vy: 4, vz: Math.sin(a) * 28, jitter: 4, life: 0.9, s0: 3, s1: 10, color: '#fff4c8', hdr: 2.4, alpha: 0.7, drag: 0.8 }); }
+      }
+      if (catchT != null) {
+        const u = Math.min(1, Math.max(0, (t - catchT) / 0.9)), rad = 6 + u * 70;
+        shock.scale.set(rad, rad, 1); shockMat.opacity = (1 - u) * 0.7; flash.intensity = (1 - u) * 18;
+        if (u >= 1) { shock.visible = false; flash.intensity = 0; catchT = null; }
+      }
+      const k = smooth(T.y0, T.y1, camY);
+      sky.material.uniforms.night.value = k * 0.85; sky.material.uniforms.starAmt.value = (level.time.sky.stars || 0) + k * 1.3;
+      fog.near = Math.max(fog.near, level.time.fog.near * (1 + k * 6)); fog.far = Math.max(fog.far, level.time.fog.far * (1 + k * 4));
+    },
+  };
+}
