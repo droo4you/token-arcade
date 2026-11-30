@@ -1,13 +1,25 @@
-Resume Run v31
-=============
-Built export of the private playtest, not the original development project.
-Commit: 8fcb9e9f1bb1ead888ad66a8d46dc0e3f9e41864
+RESUME RUN v41 · GROK BUILD
+Approved v41 run plus additive cream-studio world dressing (high open arches,
+outer candlestick skyline, fiber-optic data arcs, and a landable Easter egg
+platform behind The Desktop). All showcase/ captures, original-icons GLBs, and
+the Delivery Stage finale are unchanged. The playable lane and gallery belt
+are left clear; Grok props sit overhead or in the outer skyline.
 
-To play locally:
-1. Extract the ZIP and open a terminal in the Resume-Run-v31 folder.
-2. Run: python3 -m http.server 8000 --bind 127.0.0.1
-3. Open: http://127.0.0.1:8000/?edit=application&v=31
+RESUME RUN FINAL
+Approved v41 run with the two Canyon Jump frames, the current Skrumpey Slide frame,
+and Networking in the former Execution pickup spot. Ten pickups total.
 
-Use that query string to load the updated run rather than the legacy mode.
-This export contains the lower camera, roomier Job Board, 10 keywords,
-compact HUD, and the Easter egg behind the starting platform.
+Local play: extract everything into a folder, then serve that folder over HTTP.
+If Python is installed, run:
+  python -m http.server 4177
+Then open http://localhost:4177/ in a browser with WebGL enabled.
+On some systems use python3 or py instead of python.
+Do not open index.html by double-clicking; GLB and texture loading requires HTTP.
+
+Portfolio integration: publish this folder at /resume-run/ on droober.me.
+Game entry: https://droober.me/resume-run/index.html
+Memory Card entry: https://droober.me/#save/resume
+The Memory Card and View Resume links in the boot screen are site routes; when
+testing the standalone ZIP locally, use the live URLs above for those pages.
+
+Artwork: Canyon Jump screenshots IMG_9965 and IMG_9966, Skrumpey Slide IMG_9963.
