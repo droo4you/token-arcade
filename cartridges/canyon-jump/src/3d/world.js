@@ -33,6 +33,21 @@ export function skyMaterial(level, { stars = true } = {}) {
       uniform vec3 zenith, mid, horizon, below, sunDir, sunColor, glowColor; uniform float disk, glowK, haze, starAmt, night, starRich, starTime, horizonGlow;
       varying vec3 vDir;
       float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      // Soft round stars: a hashed point inside each cell + gaussian falloff. Never fill the cell (that blooms into squares).
+      vec3 starDots(vec2 uv, float dens, float thresh, float rad, float amp, float t, float seed) {
+        vec2 gid = floor(uv * dens + seed * 13.0);
+        float n = h21(gid + seed);
+        vec2 sp = vec2(h21(gid + 2.3), h21(gid + 7.1));
+        vec2 f = fract(uv * dens + seed * 13.0) - sp;
+        f.x *= max(cos(uv.y), 0.22);
+        float dlt = length(f);
+        float tw = 0.62 + 0.38 * sin(t * (1.35 + n * 1.9) + n * 40.0);
+        float core = exp(-(dlt * dlt) / max(rad * rad, 1e-6));
+        float spark = exp(-(dlt * dlt) / max(rad * rad * 0.16, 1e-6));
+        vec3 col = mix(vec3(1.0, 0.96, 0.88), vec3(0.70, 0.84, 1.0), h21(gid + 4.4));
+        col = mix(col, vec3(1.0, 0.80, 0.58), step(0.82, h21(gid + 8.2)) * 0.75);
+        return col * (core * 0.8 + spark * 1.5) * tw * amp * step(thresh, n);
+      }
       void main() {
         vec3 d = normalize(vDir); float h = d.y;
         vec3 c = mix(horizon, mid, smoothstep(0.0, 0.22, h));
@@ -42,26 +57,25 @@ export function skyMaterial(level, { stars = true } = {}) {
         float hz = exp(-abs(h) * 9.0) * haze;           // bright haze band hugging the horizon
         c += glowColor * (pow(sd, 6.0) * 0.55 + pow(sd, 40.0) * 0.9) * glowK + horizon * hz * horizonGlow;
         if (starRich > 0.0) {
-          c += vec3(0.55, 0.32, 0.95) * exp(-pow((h - 0.07) * 11.0, 2.0)) * 0.3 * starRich;
-          c += horizon * exp(-abs(h) * 5.5) * 0.22 * starRich;
+          // Tight violet just above the gold horizon (keep it off the zenith so the upper sky stays deep).
+          c += vec3(0.45, 0.22, 0.85) * exp(-pow((h - 0.055) * 14.0, 2.0)) * 0.22 * starRich;
+          c += horizon * exp(-abs(h) * 6.5) * 0.16 * starRich;
         }
         float dsk = smoothstep(cos(disk), cos(disk * 0.82), sd);
         c += sunColor * dsk * 14.0;
         c = mix(c, c * vec3(0.18, 0.2, 0.42), night * smoothstep(0.0, 0.4, h));
+        if (starRich > 0.0) {
+          // Deep midnight-indigo upper sky so crisp stars and the warm dusk band actually contrast.
+          c = mix(c, vec3(0.012, 0.028, 0.10), smoothstep(0.10, 0.62, h) * 0.9);
+        }
         if (starAmt + night > 0.0 && h > 0.05) {
           if (starRich > 0.0) {
             vec2 uv = vec2(atan(d.z, d.x), asin(clamp(h, -1.0, 1.0)));
-            float fade = smoothstep(0.05, 0.3, h), k = starAmt + night;
-            vec2 g1 = floor(uv * 280.0); float s1 = h21(g1);
-            vec2 g2 = floor(uv * 440.0 + 17.0); float s2 = h21(g2 + 3.7);
-            float tw1 = 0.55 + 0.45 * sin(starTime * 2.3 + s1 * 62.0);
-            float tw2 = 0.55 + 0.45 * sin(starTime * 1.6 + s2 * 47.0);
-            vec3 col1 = mix(vec3(1.0, 0.96, 0.88), vec3(0.72, 0.84, 1.0), h21(g1 + 1.3));
-            vec3 col2 = mix(vec3(1.0, 0.82, 0.68), vec3(0.85, 0.9, 1.0), h21(g2));
-            c += col1 * step(0.992, s1) * tw1 * k * 3.3 * fade;
-            c += col2 * step(0.9955, s2) * tw2 * k * 1.8 * fade;
-            float band = exp(-pow((uv.y - 0.32) * 3.0 + 0.45 * sin(uv.x * 2.0), 2.0));
-            c += vec3(0.58, 0.64, 1.0) * band * (0.13 + 0.09 * h21(floor(uv * 80.0))) * k * fade;
+            float fade = smoothstep(0.05, 0.28, h), k = min(starAmt + night, 2.2);
+            float band = exp(-pow((uv.y - 0.26) * 3.6 + 0.4 * sin(uv.x * 2.0), 2.0));
+            c += vec3(0.40, 0.48, 0.82) * band * 0.08 * k * fade;
+            c += starDots(uv, 200.0, 0.93, 0.09, k * 1.55 * fade, starTime, 1.0);
+            c += starDots(uv, 340.0, 0.86, 0.05, k * 0.95 * fade, starTime, 2.7);
           } else {
             vec2 g = floor(vec2(atan(d.z, d.x), asin(h)) * 260.0); float s = h21(g);
             c += vec3(step(0.9975, s) * (starAmt + night) * 2.0 * smoothstep(0.05, 0.3, h));
