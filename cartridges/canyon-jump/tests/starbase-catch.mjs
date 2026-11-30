@@ -61,7 +61,7 @@ test('Catch Boost: dropped beside the booster on approach; grabbing it gives sec
   const s = parked(-30, 120, 80, { z: S.C.ROAD_LEN + R.z - U.spawnAt + 1, rkSurge: false, rkTick: 1, rkY: 120 });
   S.step(s, {});
   const ch = s.skyPickups.filter(p => p.type === 'surge'); assert.equal(ch.length, 1);
-  assert.ok(Math.abs(ch[0].x - R.x) > R.r + 4 && Math.abs(ch[0].x - R.x) < R.r + 10, 'just outside the body');
+  assert.ok(Math.abs(ch[0].x - R.x) > R.r + 4 && Math.abs(ch[0].x - R.x) < R.r + 14, 'on the open-side pass, outside the body');
   const g = parked(ch[0].x, ch[0].y, 80, { z: ch[0].z - 1, skyPickups: [Object.assign({}, ch[0])], m: 80, rkSurge: true });
   let got = false; for (let i = 0; i < 12; i++) { S.step(g, {}); if (g.events.some(e => e.e === 'surge')) got = true; g.events.length = 0; }
   assert.ok(got && g.surgeT > 0);
@@ -120,13 +120,15 @@ test('landing-burn plume pushes the car outward and down; its edge lifts a skimm
 });
 
 test('a careful pilot clears it; flying straight at the booster does not; distance stays king', () => {
-  let best = null, clear = 0;
+  let best = null, clear = 0, grabs = 0;
   for (let seed = 1; seed <= 100; seed++) {
     const r = fly(seed);
     if (r.s.reason === 'landed') { clear++; assert.ok(r.sc.tricks < r.sc.distance, 'seed ' + seed); }
     if (r.s.reason === 'landed' && (!best || r.sc.distance > best.sc.distance)) best = r;
+    if (r.ev.some(e => e.e === 'surge')) grabs++;
   }
-  assert.ok(clear >= 40 && clear <= 60, `bot clear rate ${clear}/100 (target 40-60%)`);
+  assert.ok(clear >= 45 && clear <= 60, `bot clear rate ${clear}/100 (target 45-60%)`);
+  assert.ok(grabs >= 10 && grabs <= 30, `Catch Boost grabs ${grabs}/100 (target ~10-25%)`);
   assert.ok(best, 'bot lands at least one run'); assert.ok(best.sc.pastRim > 0);
   assert.ok(best.sc.tricks < best.sc.distance, 'tricks never outscore distance');
   const straight = s => { const i = S.bot(s); if (s.phase === 'sky' && s.z < S.C.ROAD_LEN + SC.air.rocket.z + 50) i.steer = -s.x * 0.3; return i; };

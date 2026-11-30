@@ -543,9 +543,11 @@
       const ahead = C.ROAD_LEN + R.z - s.z;
       if (!s.rkSurge && s.rkTick != null && ahead <= U.spawnAt) {
         s.rkSurge = true;
-        const k = rocketAt(s), mid = (k.yB + k.yT) * 0.5, cap = s.cfg.rewardMaxY != null ? s.cfg.rewardMaxY : s.cfg.ceil;
-        const y = clamp(clamp(s.y + (U.dy || 0), mid - 16, mid + 16), 8, cap - 6);
-        s.skyPickups.push({ type: 'surge', x: R.x - R.r - (U.gap || 7), y, z: C.ROAD_LEN + R.z + (U.dz || 0), taken: false, risky: true });
+        // Sit on the open-side pass line at the car's current height (clamped to the flight band), so a skim past the
+        // booster actually hits it. Not marked risky: the magnet can finish a near-miss pass.
+        const cap = s.cfg.rewardMaxY != null ? s.cfg.rewardMaxY : s.cfg.ceil;
+        const y = clamp(s.y + (U.dy || 0), 16, Math.min(cap - 6, 220));
+        s.skyPickups.push({ type: 'surge', x: R.x - R.r - (U.gap || 7), y, z: C.ROAD_LEN + R.z + (U.dz || 0), taken: false });
       }
     }
     // Proximity ignition (air.rocket.ignite): lights when you are within `dist` m along the track AND at most `ttr` s out
@@ -698,8 +700,10 @@
       }
     }
     for (const p of s.skyPickups) {
-      if (p.taken || p.z < z0 - 3 || p.z > s.z + 3) continue;
-      if (Math.hypot(p.x - s.x, p.y - s.y) < C.CAN_PICK && Math.abs(p.z - s.z) < 3) {
+      const pickR = p.type === 'surge' && s.cfg.rocket?.surge?.pick != null ? s.cfg.rocket.surge.pick : C.CAN_PICK;
+      const zPick = p.type === 'surge' && s.cfg.rocket?.surge?.zPick != null ? s.cfg.rocket.surge.zPick : 3;
+      if (p.taken || p.z < z0 - zPick || p.z > s.z + zPick) continue;
+      if (Math.hypot(p.x - s.x, p.y - s.y) < pickR && Math.abs(p.z - s.z) < zPick) {
         p.taken = true;
         if (p.type === 'air') { s.air++; s.counts.air++; s.pts.pickups += C.AIR_PTS; s.events.push({ e: 'air', risky: !!p.risky, n: s.air }); }
         else if (p.type === 'booster') { const B = s.cfg.rocket.chunks; s.boosterT = B.dur; s.counts.boosters = (s.counts.boosters || 0) + 1; s.pts.pickups += B.pts; s.events.push({ e: 'booster' }); }
@@ -754,7 +758,7 @@
     if (s.cfg.rocket) { const k = rocketAt(s), R = s.cfg.rocket, tt = (k.z - s.z) / fwd; // Starbase: pass on the open (left) side, wide of the plume
       if (tt > -0.3 && tt < 3.5) { const d = Math.max(0, k.yB - s.y); tx = Math.min(tx, k.x - (k.r + (k.lit && d < k.plume ? plumeR(R, d) + R.plume.edge * 0.5 : 4) + 6));
       const ch = R.chunks && s.skyPickups.find(p => p.type === 'booster' && !p.taken && p.z > s.z && (p.z - s.z) / fwd < 2.5); if (ch && Math.abs(ch.y - s.y) < 6) tx = ch.x;
-      const sg = R.surge && s.skyPickups.find(p => p.type === 'surge' && !p.taken && p.z > s.z && (p.z - s.z) / fwd < 2.5); if (sg && Math.abs(sg.y - s.y) < 10) tx = sg.x; } }
+      const sg = R.surge && s.skyPickups.find(p => p.type === 'surge' && !p.taken && p.z > s.z && (p.z - s.z) / fwd < 2.5); if (sg && Math.abs(sg.y - s.y) < 10) { tx = sg.x; ty = sg.y; } } }
     const th = threats(s).filter(t => t.tt < 1.1)[0];
     if (th) { tx = th.x >= s.x ? th.x - th.o.r - 6 : th.x + th.o.r + 6; ty = th.y > s.y ? th.y - th.o.r - 6 : th.y + th.o.r + 6; }
     i.steer = clamp((tx - s.x) * 0.3, -1, 1);

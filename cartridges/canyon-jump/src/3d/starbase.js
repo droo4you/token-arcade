@@ -201,16 +201,19 @@ function mechazilla(R, mountY) {
   }
   // floodlights: warm lamps at the crown and mid-tower, plus additive cones down the pad
   const lamps = [];
-  const lampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe8b0').multiplyScalar(3.2) });
+  const lampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe8b0').multiplyScalar(5.5) });
   for (const [x, z, y] of [[-w / 2, -w / 2, H - 2], [w / 2, -w / 2, H - 2], [-w / 2, w / 2, H - 2], [w / 2, w / 2, H - 2], [0, 0, H + 0.6]]) {
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 6), lampMat); lamp.position.set(x, y, z); g.add(lamp); lamps.push(lamp);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.85, 8, 6), lampMat); lamp.position.set(x, y, z); g.add(lamp); lamps.push(lamp);
   }
-  const coneMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe2a0').multiplyScalar(0.55), transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true });
+  const coneMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe2a0').multiplyScalar(0.85), transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true });
   const cones = [];
   for (const [x, z] of [[-w / 2, -w / 2], [w / 2, -w / 2], [-w / 2, w / 2], [w / 2, w / 2]]) {
-    const cg = new THREE.ConeGeometry(18, 42, 16, 1, true); cg.translate(0, -21, 0);
-    const cone = new THREE.Mesh(cg, coneMat.clone()); cone.position.set(x, H - 2, z); cone.rotation.x = 0.25 * Math.sign(z || 1); g.add(cone); cones.push(cone);
+    const cg = new THREE.ConeGeometry(24, 56, 16, 1, true); cg.translate(0, -28, 0);
+    const cone = new THREE.Mesh(cg, coneMat.clone()); cone.position.set(x, H - 2, z); cone.rotation.x = 0.28 * Math.sign(z || 1); g.add(cone); cones.push(cone);
+    const up = new THREE.ConeGeometry(30, 70, 16, 1, true); up.translate(0, 35, 0);
+    const skyC = new THREE.Mesh(up, coneMat.clone()); skyC.position.set(x, H - 2, z); skyC.rotation.x = -0.15 * Math.sign(z || 1); g.add(skyC); cones.push(skyC);
   }
+  const flood = new THREE.PointLight('#ffe2b0', 14, 200, 1.5); flood.position.set(0, H - 2, 0); g.add(flood);
   const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 2, 2.4, w + 2), dark); cap.position.y = H + 1.2; g.add(cap);
   g.traverse(o => { if (o.isMesh && o.material && !o.material.transparent) { o.castShadow = true; o.receiveShadow = true; } });
   g.position.set(T.x, mountY, T.dz || 0);
@@ -223,8 +226,8 @@ export function buildStarbaseCatch(level, S, scene) {
   const mz = mechazilla(R, 0); site.add(mz.group);
   const ship = boosterOnly(R); site.add(ship);
   const fadeTex = canvasTex(8, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.22, 'rgba(255,255,255,0.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
-  const outerMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb060').multiplyScalar(1.5), map: fadeTex, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true });
-  const coreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#e8f4ff').multiplyScalar(2.8), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: true });
+  const outerMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb060').multiplyScalar(2.1), map: fadeTex, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true });
+  const coreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#e8f4ff').multiplyScalar(3.4), transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: true });
   const PL = R.plume.len, pc = new THREE.CylinderGeometry(R.plume.r0, R.plume.r0 + R.plume.spread * PL, PL, 32, 8, true); pc.translate(0, -PL / 2, 0);
   const outer = new THREE.Mesh(pc, outerMat), core = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 12, 1, true), coreMat); core.geometry.translate(0, -0.5, 0);
   site.add(outer, core);
@@ -232,6 +235,7 @@ export function buildStarbaseCatch(level, S, scene) {
   const shockMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff3c0').multiplyScalar(2.2), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true });
   const shock = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 48), shockMat); shock.rotation.x = -Math.PI / 2; shock.visible = false; site.add(shock);
   const flash = new THREE.PointLight('#fff4c8', 0, 220, 1.6); flash.position.set(0, (R.descent?.catchY || R.base) + R.h * 0.5, 0); site.add(flash);
+  const burnLight = new THREE.PointLight('#ffc888', 0, 340, 1.3); site.add(burnLight);
   let catchT = null, wasCaught = false;
   const OPEN = 0.62; // radians of splay when the arms are open
   return {
@@ -245,14 +249,15 @@ export function buildStarbaseCatch(level, S, scene) {
       const close = rk.caught ? 1 : (rk.lit ? clamp(1 - (rk.yB - (R.descent?.catchY || R.base)) / 90, 0, 1) : 0);
       const ang = OPEN * (1 - close * close * (3 - 2 * close));
       mz.arms[0].rotation.y = -ang; mz.arms[1].rotation.y = ang;
-      // floodlight cones breathe slightly
-      for (const c of mz.cones) c.material.opacity = 0.11 + Math.sin(t * 2.1 + c.position.x) * 0.03;
+      // floodlight cones breathe slightly (brighter wash into the sky)
+      for (const c of mz.cones) c.material.opacity = 0.2 + Math.sin(t * 2.1 + c.position.x) * 0.05;
       const lit = rk.lit && rk.plume > 0, flick = 0.9 + Math.sin(t * 37) * 0.05 + Math.sin(t * 61) * 0.05;
       outer.visible = core.visible = lit;
+      burnLight.position.set(0, rk.yB + 2, 0); burnLight.intensity = lit ? 20 * flick : 0;
       if (lit) {
         const len = rk.plume; outer.position.set(0, rk.yB, 0); outer.scale.set(1, len / PL, 1);
         core.position.set(0, rk.yB, 0); core.scale.set(R.plume.r0 * 0.5 * flick, Math.min(len, 36) * flick, R.plume.r0 * 0.5 * flick);
-        outerMat.opacity = 0.58; coreMat.opacity = 0.95;
+        outerMat.opacity = 0.72; coreMat.opacity = 0.98;
         if (fx && L.fx > 0.2 && Math.random() < 0.75 * L.fx) fx.emit({ x: R.x, y: rk.yB - 2, z: -(C.ROAD_LEN + R.z), vy: -36, jitter: 2, life: 0.5, s0: 2.5, s1: 8, color: '#ffe8c0', hdr: 2.8, alpha: 0.65, drag: 0.4 });
       }
       if (rk.caught && !wasCaught) {
@@ -265,9 +270,12 @@ export function buildStarbaseCatch(level, S, scene) {
         shock.scale.set(rad, rad, 1); shockMat.opacity = (1 - u) * 0.7; flash.intensity = (1 - u) * 18;
         if (u >= 1) { shock.visible = false; flash.intensity = 0; catchT = null; }
       }
-      const k = smooth(T.y0, T.y1, camY);
-      sky.material.uniforms.night.value = k * 0.85; sky.material.uniforms.starAmt.value = (level.time.sky.stars || 0) + k * 1.3;
-      fog.near = Math.max(fog.near, level.time.fog.near * (1 + k * 6)); fog.far = Math.max(fog.far, level.time.fog.far * (1 + k * 4));
+      // Stars come in early (already rich on the runway / jump), independent of the camera's space tilt.
+      const k = smooth(30, 200, camY);
+      const u = sky.material.uniforms;
+      u.night.value = 0.32 + k * 0.7; u.starAmt.value = (level.time.sky.stars || 0) + 0.45 + k * 1.35;
+      if (u.starRich) { u.starRich.value = 1; u.starTime.value = t; u.horizonGlow.value = 0.55; }
+      fog.near = Math.max(fog.near, level.time.fog.near * (1 + k * 3)); fog.far = Math.max(fog.far, level.time.fog.far * (1 + k * 2.2));
     },
   };
 }

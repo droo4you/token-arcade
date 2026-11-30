@@ -53,7 +53,15 @@
   function levelOf(s) { const c = extract(s); if (c.startsWith('CJZ1.')) return c.split('.')[1] || null; return decode(c).level || null; }
   function decodeZBody(c) { return c.slice(5).split('.').slice(1).join(''); }
   /* Decode either format. Sync for CJR1 (and CJZ1 in node). */
-  function decodeSync(s) { const c = extract(s); if (c.startsWith('CJR1.')) return decode(c); if (!NODE_ZLIB) throw new Error('CJZ1 needs decodeAny() in the browser'); return JSON.parse(NODE_ZLIB.inflateRawSync(Buffer.from(decodeZBody(c), 'base64url')).toString('utf8')); }
+  function decodeSync(s) {
+    const c = extract(s); if (c.startsWith('CJR1.')) return decode(c); if (!NODE_ZLIB) throw new Error('CJZ1 needs decodeAny() in the browser');
+    const buf = Buffer.from(decodeZBody(c), 'base64url');
+    // iOS Safari's CompressionStream('deflate-raw') omits the trailing empty deflate block, which makes a plain
+    // inflateRawSync throw Z_BUF_ERROR. Z_SYNC_FLUSH accepts that truncated stream and still inflates a finished one.
+    let raw; try { raw = NODE_ZLIB.inflateRawSync(buf, { finishFlush: NODE_ZLIB.constants.Z_SYNC_FLUSH }); }
+    catch (e) { raw = NODE_ZLIB.inflateRawSync(buf); }
+    return JSON.parse(raw.toString('utf8'));
+  }
   async function decodeAny(s) {
     const c = extract(s); if (c.startsWith('CJR1.') || NODE_ZLIB) return decodeSync(c);
     if (typeof DecompressionStream === 'undefined') throw new Error('this browser cannot open compressed replays');

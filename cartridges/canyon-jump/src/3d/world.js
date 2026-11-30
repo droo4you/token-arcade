@@ -24,12 +24,13 @@ export function skyMaterial(level, { stars = true } = {}) {
       zenith: { value: lin(t.sky.zenith) }, mid: { value: lin(t.sky.mid) }, horizon: { value: lin(t.sky.horizon) }, below: { value: lin(t.sky.below) },
       sunDir: { value: sunDirection(level) }, sunColor: { value: lin(t.sun.color) }, glowColor: { value: lin(t.sun.glow) },
       disk: { value: t.sun.disk }, glowK: { value: t.sun.glowStrength }, haze: { value: t.sky.haze }, starAmt: { value: stars ? t.sky.stars : 0 }, night: { value: 0 },
+      starRich: { value: 0 }, starTime: { value: 0 }, horizonGlow: { value: 0.35 },
     },
     vertexShader: /* glsl */`
       varying vec3 vDir;
       void main() { vDir = normalize((modelMatrix * vec4(position, 0.0)).xyz); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`,
     fragmentShader: /* glsl */`
-      uniform vec3 zenith, mid, horizon, below, sunDir, sunColor, glowColor; uniform float disk, glowK, haze, starAmt, night;
+      uniform vec3 zenith, mid, horizon, below, sunDir, sunColor, glowColor; uniform float disk, glowK, haze, starAmt, night, starRich, starTime, horizonGlow;
       varying vec3 vDir;
       float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       void main() {
@@ -39,13 +40,32 @@ export function skyMaterial(level, { stars = true } = {}) {
         c = mix(c, below, smoothstep(0.0, -0.08, h));
         float sd = max(dot(d, sunDir), 0.0);
         float hz = exp(-abs(h) * 9.0) * haze;           // bright haze band hugging the horizon
-        c += glowColor * (pow(sd, 6.0) * 0.55 + pow(sd, 40.0) * 0.9) * glowK + horizon * hz * 0.35;
+        c += glowColor * (pow(sd, 6.0) * 0.55 + pow(sd, 40.0) * 0.9) * glowK + horizon * hz * horizonGlow;
+        if (starRich > 0.0) {
+          c += vec3(0.55, 0.32, 0.95) * exp(-pow((h - 0.07) * 11.0, 2.0)) * 0.3 * starRich;
+          c += horizon * exp(-abs(h) * 5.5) * 0.22 * starRich;
+        }
         float dsk = smoothstep(cos(disk), cos(disk * 0.82), sd);
         c += sunColor * dsk * 14.0;
         c = mix(c, c * vec3(0.18, 0.2, 0.42), night * smoothstep(0.0, 0.4, h));
         if (starAmt + night > 0.0 && h > 0.05) {
-          vec2 g = floor(vec2(atan(d.z, d.x), asin(h)) * 260.0); float s = h21(g);
-          c += vec3(step(0.9975, s) * (starAmt + night) * 2.0 * smoothstep(0.05, 0.3, h));
+          if (starRich > 0.0) {
+            vec2 uv = vec2(atan(d.z, d.x), asin(clamp(h, -1.0, 1.0)));
+            float fade = smoothstep(0.05, 0.3, h), k = starAmt + night;
+            vec2 g1 = floor(uv * 280.0); float s1 = h21(g1);
+            vec2 g2 = floor(uv * 440.0 + 17.0); float s2 = h21(g2 + 3.7);
+            float tw1 = 0.55 + 0.45 * sin(starTime * 2.3 + s1 * 62.0);
+            float tw2 = 0.55 + 0.45 * sin(starTime * 1.6 + s2 * 47.0);
+            vec3 col1 = mix(vec3(1.0, 0.96, 0.88), vec3(0.72, 0.84, 1.0), h21(g1 + 1.3));
+            vec3 col2 = mix(vec3(1.0, 0.82, 0.68), vec3(0.85, 0.9, 1.0), h21(g2));
+            c += col1 * step(0.992, s1) * tw1 * k * 3.3 * fade;
+            c += col2 * step(0.9955, s2) * tw2 * k * 1.8 * fade;
+            float band = exp(-pow((uv.y - 0.32) * 3.0 + 0.45 * sin(uv.x * 2.0), 2.0));
+            c += vec3(0.58, 0.64, 1.0) * band * (0.13 + 0.09 * h21(floor(uv * 80.0))) * k * fade;
+          } else {
+            vec2 g = floor(vec2(atan(d.z, d.x), asin(h)) * 260.0); float s = h21(g);
+            c += vec3(step(0.9975, s) * (starAmt + night) * 2.0 * smoothstep(0.05, 0.3, h));
+          }
         }
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>

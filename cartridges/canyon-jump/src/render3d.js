@@ -106,7 +106,7 @@ function init() {
   };
   // Starbase Booster Chunk: a jagged white-hot shard (distinct from the round orb and the AIR can)
   if (level.air?.rocket?.chunks) { const g = new THREE.IcosahedronGeometry(1.15, 0); g.scale(1.5, 0.7, 1); PK.booster = pool(g, glowMat('#ff7a1a', 2.6), 8); }
-  if (level.air?.rocket?.surge) { const g = new THREE.BoxGeometry(0.35, 2.4, 1.8); PK.surge = pool(g, glowMat('#7dffbf', 2.8), 4); }
+  if (level.air?.rocket?.surge) { const g = new THREE.BoxGeometry(0.45, 2.8, 2.2); PK.surge = pool(g, glowMat('#9fffd0', 3.6), 4); }
   const padTex = P.padTexture();
   const padMat = new THREE.MeshBasicMaterial({ map: padTex, color: new THREE.Color(level.pickups.pad).multiplyScalar(2.6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, fog: true });
   const padGeo = new THREE.PlaneGeometry(2.9, 7.5); padGeo.rotateX(-Math.PI / 2);
@@ -164,7 +164,7 @@ function init() {
   const HALO = { orb: pool(haloGeo, haloMat(level.pickups.orb), 256, false), air: pool(haloGeo, haloMat(level.pickups.air), 64, false) };
   HALO.orb.renderOrder = HALO.air.renderOrder = 3;
   if (PK.booster) { HALO.booster = pool(haloGeo, haloMat('#ff8a2a'), 8, false); HALO.booster.renderOrder = 3; }
-  if (PK.surge) { HALO.surge = pool(haloGeo, haloMat('#7dffbf'), 4, false); HALO.surge.renderOrder = 3; }
+  if (PK.surge) { HALO.surge = pool(haloGeo, haloMat('#b8ffe0'), 4, false); HALO.surge.renderOrder = 3; }
   // Level 3 (Starbase): launch site + plume + starfield, and the render-only winding road (every built-in material bends).
   const site = level.air?.rocket ? (level.air.rocket.descent ? buildStarbaseCatch(level, S, scene) : buildStarbase(level, S, scene)) : null;
   const bend = makeBend(level), bx = z => bend ? bend.B(z) : 0;
@@ -198,7 +198,7 @@ function init() {
       if (p.taken || p.z < z0 || p.z > z1) continue;
       if (p.type === 'air') { put(PK.air, p.x, p.y, p.z, t * 2.2, 0, 0, 1.6); putBill(HALO.air, p.x, p.y, p.z, 2); }
       else if (p.type === 'booster') { if (PK.booster) { put(PK.booster, p.x, p.y + Math.sin(t * 4 + p.z) * 0.3, p.z, t * 3.1, t * 2.3, 0.4, 1.3); putBill(HALO.booster, p.x, p.y, p.z, 4.2); } }
-      else if (p.type === 'surge') { if (PK.surge) { put(PK.surge, p.x, p.y + Math.sin(t * 4 + p.z) * 0.25, p.z, 0.3, t * 1.8, Math.sin(t * 2) * 0.2, 1.15); putBill(HALO.surge, p.x, p.y, p.z, 4.4); } }
+      else if (p.type === 'surge') { if (PK.surge) { const pulse = 1.2 + Math.sin(t * 5 + p.z) * 0.15; put(PK.surge, p.x, p.y + Math.sin(t * 4 + p.z) * 0.25, p.z, 0.3, t * 1.8, Math.sin(t * 2) * 0.2, pulse); putBill(HALO.surge, p.x, p.y, p.z, 7.8 + Math.sin(t * 5) * 0.6); } }
       else { put(PK.orb, p.x, p.y, p.z, t * 3, 0, 0, 1.6); putBill(HALO.orb, p.x, p.y, p.z, 1.6); }
     }
     for (const o of s.sky) {

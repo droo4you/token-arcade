@@ -16,12 +16,12 @@
     time: {
       // Golden-blue twilight, distinct from Starbase's orange sunset: sun just under the horizon, indigo zenith,
       // warm gold horizon, cooler fog; tower floodlights (render) carry the warmth on the pad.
-      sun: { elevation: -2, azimuth: -78, color: '#ffc878', intensity: 1.45, disk: 0.03, glow: '#ff9a4a', glowStrength: 0.5 },
-      sky: { zenith: '#0a1438', mid: '#3a4a86', horizon: '#f0b878', below: '#161c38', haze: 0.42, stars: 0.28 },
-      hemi: { sky: '#8aa0e0', ground: '#3a3040', intensity: 0.72 },
-      fill: { color: '#7a9ad8', intensity: 0.58, elevation: 16, azimuth: 158 },
-      fog: { color: '#6a7098', near: 280, far: 3600 },
-      exposure: 0.96,
+      sun: { elevation: -2, azimuth: -78, color: '#ffd090', intensity: 1.7, disk: 0.032, glow: '#ff9a6a', glowStrength: 0.78 },
+      sky: { zenith: '#0a1048', mid: '#4a3a92', horizon: '#ffc08a', below: '#1a1840', haze: 0.64, stars: 0.72 },
+      hemi: { sky: '#a090e8', ground: '#3a3048', intensity: 0.85 },
+      fill: { color: '#9aa8f0', intensity: 0.72, elevation: 16, azimuth: 158 },
+      fog: { color: '#3a3868', near: 420, far: 5000 },
+      exposure: 1.08,
       envIntensity: 0.88,
       clouds: { top: '#f0c8a0', bottom: '#4a4868' },
       space: { y0: 180, y1: 560 },
@@ -81,7 +81,7 @@
         descent: { startBefore: 700, startY: 560, catchY: 8, slowT: 2, a0: 6, aMax: 28, vMax: 85, vUp: 6,
           cross: 18, commit: 220, catchTol: 4, catchV: 16, catchAhead: 160, roadY: 50 },
         // Catch Boost: one glowing grid-fin shard on the open (left) side as you close in; 2.5 s of +14 m/s², 120 pts.
-        surge: { spawnAt: 300, gap: 7.2, dy: 0, dz: -18, dur: 2.5, acc: 14, pts: 120 },
+        surge: { spawnAt: 180, gap: 9.2, dy: -14, dz: -10, dur: 2.5, acc: 14, pts: 120, pick: 8.5, zPick: 6 },
         tower: { x: 26, dz: 0, r: 5, h: 146, armY: 58 },
         // Landing burn: shorter, tighter retro-plume under the engines (still shoves you out and down; edge still lifts).
         plume: { len: 110, r0: 5.5, spread: 0.14, push: 12, sink: 16, drag: 7, edge: 8, lift: 8 } },

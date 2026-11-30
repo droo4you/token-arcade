@@ -39,3 +39,12 @@ test('decodeAny accepts CJZ1 links and old CJR1 codes (async API used by the #re
   assert.deepEqual(await RP.decodeAny(RP.encode(d)), d);
   assert.throws(() => RP.extract('hello'));
 });
+
+test('decodeSync accepts iOS Safari deflate-raw (missing trailing empty block)', () => {
+  const zlib = require('zlib');
+  const d = { v: 1, level: 'starbase-catch', seed: 9, ticks: 4, rle: [[4, '0p50']], result: { reason: 'landed', total: 42 } };
+  const sync = zlib.deflateRawSync(Buffer.from(JSON.stringify(d), 'utf8'), { level: 9, finishFlush: zlib.constants.Z_SYNC_FLUSH });
+  const code = 'CJZ1.starbase-catch.' + sync.toString('base64url');
+  assert.deepEqual(RP.decodeSync(code), d);
+  assert.deepEqual(RP.decodeSync(RP.encodeZSync(d)), d, 'finished zlib streams still decode');
+});
