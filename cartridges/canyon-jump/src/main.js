@@ -216,9 +216,16 @@
     const r = RES.final(G, S, G.run); G.result = r; G.endAt = G.t; G.screen = 'end'; // sim score of record (roll-out never counts)
     if (G.rec) {
       const data = G.rec.data({ reason: r.reason, total: r.total, distance: r.distance, ticks: G.run.tick, playback: !!G.play });
-      G.lastReplay = RP.encode(data); G.shareCode = null; G.shareLink = null;
-      // Compress for the share link (deflate-raw + base64url, ~5x smaller); keep the last 5 in localStorage.
-      const tok = G.lastReplay; RP.encodeZ(data).then(z => { if (G.lastReplay !== tok) return; G.shareCode = z; G.shareLink = location.origin + location.pathname + '#replay=' + z; try { const k = 'canyon-jump.replays', a = JSON.parse(localStorage.getItem(k) || '[]'); a.unshift(z); localStorage.setItem(k, JSON.stringify(a.slice(0, 5))); } catch (e) { /* ignore */ } });
+      G.lastReplay = RP.encode(data); G.shareCode = null; G.shareLink = null; G.shareP = null;
+      // Compress for the share link (deflate-raw + base64url, ~5x smaller). Prefer sync so the button is ready instantly.
+      const tok = G.lastReplay;
+      const adopt = z => {
+        if (G.lastReplay !== tok || !z || !String(z).startsWith('CJZ1.')) return null;
+        G.shareCode = z; G.shareLink = location.origin + location.pathname + '#replay=' + z;
+        try { const k = 'canyon-jump.replays', a = JSON.parse(localStorage.getItem(k) || '[]'); a.unshift(z); localStorage.setItem(k, JSON.stringify(a.slice(0, 5))); } catch (e) { /* ignore */ }
+        return G.shareLink;
+      };
+      try { adopt(RP.encodeZSync(data)); } catch (e) { G.shareP = RP.encodeZ(data).then(adopt); }
     }
     if (r.total > best) { best = r.total; r.newBest = true; try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) { /* ignore */ } }
     if (G.arcadeRunOpen && TA?.active) {
@@ -226,19 +233,53 @@
       TA.complete(RES.submission(r, G.run));
     }
   }
-  /* SHARE REPLAY: native share sheet (iOS/Android) with the link, else copy the link, else download the code. */
+  /* SHARE REPLAY: copy the compressed #replay= URL immediately, then open the native share sheet with the
+     link in `text` (not `url` / not a File). A previous fallback downloaded a .txt of the uncompressed CJR1
+     code whenever iOS rejected a long `url` and the clipboard API then failed off the user-gesture — that
+     sheet was slow and is gone. */
+  function copyTextNow(text) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.setAttribute('aria-hidden', 'true');
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+      document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand('copy'); document.body.removeChild(ta);
+      if (ok) return true;
+    } catch (e) { /* try async clipboard next */ }
+    return false;
+  }
   function copyReplay() {
     if (!G.lastReplay || G.sharing) return;
-    const link = G.shareLink || (location.origin + location.pathname + '#replay=' + G.lastReplay);
     const done = how => { G.copied = how; G.copiedAt = G.t; A.sfx('ui'); };
-    const download = () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([link + '\n'], { type: 'text/plain' })); a.download = `canyon-jump-replay-${Date.now()}.txt`; a.click(); done(2); } catch (e) { /* ignore */ } };
-    const copy = () => navigator.clipboard?.writeText ? navigator.clipboard.writeText(link).then(() => done(1), download) : download();
     const r = G.result || {};
-    if (navigator.share && (G.touch || navigator.maxTouchPoints > 0)) {
+    const shareSheet = (link) => {
+      if (!(navigator.share && (G.touch || navigator.maxTouchPoints > 0))) return;
+      const msg = `Canyon Jump · ${(r.total || 0).toLocaleString('en-US')} pts · ${Math.round(r.distance || 0).toLocaleString('en-US')} m`;
+      // Pass the replay as text, not url: iOS navigator.share({ url: longHash }) often rejects, and the old
+      // rejection path then auto-downloaded a file. Text share is instant and includes the full link.
+      navigator.share({ title: 'Canyon Jump replay', text: msg + '\n' + link })
+        .then(() => done(3), e => { if (e?.name !== 'AbortError' && !G.copied) { /* already tried copy */ } })
+        .finally(() => { G.sharing = false; });
+    };
+    const use = (link) => {
+      if (!link) { G.sharing = false; return; }
+      const copied = copyTextNow(link);
+      if (copied) done(1);
+      else if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(link).then(() => done(1), () => {});
+      }
+      if (navigator.share && (G.touch || navigator.maxTouchPoints > 0)) { G.sharing = true; shareSheet(link); }
+      else G.sharing = false;
+    };
+    if (G.shareLink) { use(G.shareLink); return; }
+    // Link should already be ready (encodeZSync). If we had to go async, wait briefly — never share a CJR1 blob.
+    if (G.shareP) {
       G.sharing = true;
-      navigator.share({ title: 'Canyon Jump replay', text: `Canyon Jump · ${(r.total || 0).toLocaleString('en-US')} pts · ${Math.round(r.distance || 0).toLocaleString('en-US')} m`, url: link })
-        .then(() => done(3), e => { if (e?.name !== 'AbortError') copy(); }).finally(() => { G.sharing = false; });
-    } else copy();
+      Promise.race([G.shareP, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 600))])
+        .then(link => use(link || G.shareLink), () => { G.sharing = false; })
+        .catch(() => { G.sharing = false; });
+      return;
+    }
   }
   function togglePause() { G.paused = !G.paused; G.paused ? A.suspend() : A.resume(); }
 
@@ -272,7 +313,7 @@
         case 'booster': A.sfx('boost'); G.flash = Math.max(G.flash, 0.35); G.flashColor = '#ff8a2a'; G.boostT = Math.max(G.boostT, 3); G.fovKick = Math.max(G.fovKick, 1); G.shake = Math.max(G.shake, 10); popup('BOOSTER!', '#ff8a2a', true, '3 s of thrust'); break;
         case 'burn': A.sfx('whoosh', 0.9); G.banner = { text: 'LANDING BURN', sub: 'Super Heavy on approach', t: G.t, dur: 1.8, color: '#ffd08a' }; break;
         case 'caught': A.sfx('land'); G.flash = Math.max(G.flash, 0.55); G.flashColor = '#fff4c8'; G.shake = Math.max(G.shake, 16); G.fovKick = Math.max(G.fovKick, 0.7); G.banner = { text: 'CAUGHT!', sub: 'Mechazilla has the booster', t: G.t, dur: 2.2, color: '#ffe28a' }; break;
-        case 'surge': A.sfx('boost'); G.flash = Math.max(G.flash, 0.35); G.flashColor = '#7dffbf'; G.boostT = Math.max(G.boostT, 2.5); G.fovKick = Math.max(G.fovKick, 1); G.shake = Math.max(G.shake, 10); popup('CATCH BOOST!', '#7dffbf', true, '2.5 s of thrust'); break;
+        case 'surge': A.sfx('boost'); G.flash = Math.max(G.flash, 0.55); G.flashColor = '#7dffbf'; G.boostT = Math.max(G.boostT, 2.5); G.fovKick = Math.max(G.fovKick, 1.2); G.shake = Math.max(G.shake, 14); G.banner = { text: 'CATCH BOOST!', sub: '2.5 s of thrust', t: G.t, dur: 2.0, color: '#7dffbf' }; popup('CATCH BOOST!', '#7dffbf', true, '2.5 s of thrust'); break;
         case 'skim': A.sfx('whoosh', 0.8); popup('PLUME SKIM', '#ffd8a8', false, `×${fmtMult(ev.mult)}`); G.comboPulse = 1; break;
         case 'lip': A.sfx('land'); G.shake = Math.max(G.shake, 10); popup('LIP SAVE!', '#ffd23f', true, 'scraped the rim'); break;
         case 'near': if (s.phase === 'sky') { A.sfx('whoosh', 1); G.shake = Math.max(G.shake, 5); popup('NEAR MISS', '#fff4e0', false, `×${fmtMult(ev.mult)}`); G.comboPulse = 1; } else { A.sfx('near'); popup('NEAR MISS', '#fff4e0', false, `+${C.NEAR_ROAD_PTS}`); } break;
@@ -427,7 +468,7 @@
     if (!s.over && !(r3 && s.phase === 'sky')) R.speedLines(ctx, W, H, G.cam.hy, Math.max(0, (spd - 55) / 60) + G.boostT * 0.6, G.t, G.boostT > 0.1, !G.q);
     if (G.machT > 0 && G.carScreenLast) vaporCone(G.carScreenLast, 1 - G.machT);
     if (G.screen !== 'end') drawParticles();
-    if (G.screen === 'play' && !s.over) drawWarnings(camP, s);
+    if (G.screen === 'play' && !s.over) { drawWarnings(camP, s); drawCatchBoost(camP, s); }
     ctx.restore();
     // vignette + flash
     const vr = Math.max(W, H);
@@ -622,6 +663,30 @@
       text('!', x, y, off ? 20 : 18, urgent ? '#ff3b5c' : '#ffd23f', 'center', true);
       ctx.globalAlpha = 1;
     }
+  }
+  /* CATCH BOOST callout: a floating on-screen marker so the gate is impossible to miss at 500 km/h. */
+  function drawCatchBoost(cam, s) {
+    if (!cam || s.phase !== 'sky' || !s.cfg?.rocket?.surge) return;
+    const sg = s.skyPickups && s.skyPickups.find(p => p.type === 'surge' && !p.taken);
+    if (!sg || sg.z < s.z - 4) return;
+    const dist = sg.z - s.z; if (dist > 420) return;
+    const p = cam.p(sg.x, sg.y, sg.z);
+    const yTop = hudGeom().bottom + 26;
+    let x = p ? p.x : W / 2, y = p ? p.y : H * 0.38;
+    x = Math.max(44, Math.min(W - 44, x)); y = Math.max(yTop + 18, Math.min(H - 110, y));
+    const pulse = 0.62 + 0.38 * Math.sin(G.t * 9), col = '#7dffbf', gold = '#ffe28a';
+    ctx.save(); ctx.translate(x, y);
+    ctx.globalAlpha = 0.85; ctx.fillStyle = 'rgba(8,20,24,0.72)';
+    const bw = G.portrait ? 132 : 150, bh = 36;
+    ctx.beginPath(); ctx.roundRect(-bw / 2, -52, bw, bh, 10); ctx.fill();
+    ctx.lineWidth = 1.8; ctx.strokeStyle = col; ctx.globalAlpha = 0.7 + pulse * 0.3; ctx.stroke();
+    ctx.globalAlpha = 1;
+    text('CATCH BOOST', 0, -40, G.portrait ? 11 : 12, gold, 'center', true, 900);
+    text(`${Math.round(Math.max(0, dist))} m`, 0, -26, 10, col, 'center', false, 800);
+    // diamond / arrow pointing at the gate
+    ctx.globalAlpha = pulse; ctx.strokeStyle = gold; ctx.fillStyle = col; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(9, 2); ctx.lineTo(0, 12); ctx.lineTo(-9, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore(); ctx.globalAlpha = 1;
   }
   /* STABILIZE pill: cost shown on the right (1 AIR, or "slow" when out of cans), cooldown sweeps across it. */
   function stabBtn(b, s) {

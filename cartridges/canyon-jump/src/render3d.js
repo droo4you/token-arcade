@@ -165,6 +165,31 @@ function init() {
   HALO.orb.renderOrder = HALO.air.renderOrder = 3;
   if (PK.booster) { HALO.booster = pool(haloGeo, haloMat('#ff8a2a'), 8, false); HALO.booster.renderOrder = 3; }
   if (PK.surge) { HALO.surge = pool(haloGeo, haloMat('#b8ffe0'), 4, false); HALO.surge.renderOrder = 3; }
+  // Catch Boost beacon: a big cyan-gold fly-through gate + glow pillar + approach chevrons (one pickup, so a group not a pool).
+  let surgeBeacon = null;
+  if (level.air?.rocket?.surge) {
+    surgeBeacon = new THREE.Group();
+    const addMat = (hex, k, op) => new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k), transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true });
+    const gate = new THREE.Mesh(new THREE.TorusGeometry(8.2, 0.38, 12, 40), addMat('#7dffbf', 2.4, 0.95));
+    gate.rotation.x = Math.PI / 2; surgeBeacon.add(gate);
+    const gateGold = new THREE.Mesh(new THREE.TorusGeometry(9.4, 0.16, 8, 40), addMat('#ffe28a', 2.0, 0.8));
+    gateGold.rotation.x = Math.PI / 2; surgeBeacon.add(gateGold);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(1.15, 12, 10), addMat('#e8fff6', 3.0, 0.95)); surgeBeacon.add(core);
+    const pillarTex = canvasTexLocal(8, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.85)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 26, 10, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color('#7dffbf').multiplyScalar(1.6), map: pillarTex, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true }));
+    pillar.position.y = 2; surgeBeacon.add(pillar);
+    // Chevrons on the approach side (local +Z = toward the player) so the gate reads as something to fly through.
+    const chevMat = addMat('#ffe28a', 1.8, 0.9);
+    for (const [cz, s] of [[7, 1], [13, 0.82], [18.5, 0.68]]) {
+      const ch = new THREE.Group();
+      const arm = new THREE.BoxGeometry(3.6, 0.28, 0.28);
+      const a = new THREE.Mesh(arm, chevMat), b = new THREE.Mesh(arm, chevMat);
+      a.rotation.z = 0.55; b.rotation.z = -0.55; a.position.x = -1.2; b.position.x = 1.2;
+      ch.add(a, b); ch.position.z = cz; ch.scale.setScalar(s); surgeBeacon.add(ch);
+    }
+    surgeBeacon.visible = false; surgeBeacon.traverse(o => { if (o.isMesh) o.renderOrder = 6; });
+    scene.add(surgeBeacon);
+  }
   // Level 3 (Starbase): launch site + plume + starfield, and the render-only winding road (every built-in material bends).
   const site = level.air?.rocket ? (level.air.rocket.descent ? buildStarbaseCatch(level, S, scene) : buildStarbase(level, S, scene)) : null;
   const bend = makeBend(level), bx = z => bend ? bend.B(z) : 0;
@@ -198,8 +223,18 @@ function init() {
       if (p.taken || p.z < z0 || p.z > z1) continue;
       if (p.type === 'air') { put(PK.air, p.x, p.y, p.z, t * 2.2, 0, 0, 1.6); putBill(HALO.air, p.x, p.y, p.z, 2); }
       else if (p.type === 'booster') { if (PK.booster) { put(PK.booster, p.x, p.y + Math.sin(t * 4 + p.z) * 0.3, p.z, t * 3.1, t * 2.3, 0.4, 1.3); putBill(HALO.booster, p.x, p.y, p.z, 4.2); } }
-      else if (p.type === 'surge') { if (PK.surge) { const pulse = 1.2 + Math.sin(t * 5 + p.z) * 0.15; put(PK.surge, p.x, p.y + Math.sin(t * 4 + p.z) * 0.25, p.z, 0.3, t * 1.8, Math.sin(t * 2) * 0.2, pulse); putBill(HALO.surge, p.x, p.y, p.z, 7.8 + Math.sin(t * 5) * 0.6); } }
+      else if (p.type === 'surge') { if (PK.surge) { const pulse = 1.15 + Math.sin(t * 5 + p.z) * 0.12; put(PK.surge, p.x, p.y + Math.sin(t * 4 + p.z) * 0.2, p.z, 0.3, t * 1.8, Math.sin(t * 2) * 0.2, pulse); putBill(HALO.surge, p.x, p.y, p.z, 14 + Math.sin(t * 5) * 1.2); } }
       else { put(PK.orb, p.x, p.y, p.z, t * 3, 0, 0, 1.6); putBill(HALO.orb, p.x, p.y, p.z, 1.6); }
+    }
+    if (surgeBeacon) {
+      const sg = s.skyPickups.find(p => p.type === 'surge' && !p.taken);
+      if (sg) {
+        const pulse = 1 + Math.sin(t * 5.2) * 0.07;
+        surgeBeacon.visible = true;
+        surgeBeacon.position.set(sg.x + bx(sg.z), sg.y, -sg.z);
+        surgeBeacon.scale.setScalar(pulse);
+        surgeBeacon.rotation.y = Math.sin(t * 0.9) * 0.1;
+      } else surgeBeacon.visible = false;
     }
     for (const o of s.sky) {
       if (o.z < z0 || o.z > z1 || o.hit) continue;
@@ -543,7 +578,7 @@ function init() {
     else if (ev.e === 'land') for (let i = 0; i < 48; i++) { const a = (i / 48) * Math.PI * 2; fx.emit({ x: x + Math.cos(a), y: 0.3, z: z + Math.sin(a), vx: Math.cos(a) * 12, vz: Math.sin(a) * 12, vy: 1.2, jitter: 2, life: 1.3, s0: 1, s1: 4, color: pal.sandLight, alpha: 0.5, drag: 1.6 }); }
     else if (ev.e === 'stab') { const { x: cx, y: cy, z: cz } = car.group.position;
       for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; fx.emit({ x: cx + Math.cos(a) * 1.1, y: cy + 0.5 + Math.sin(a) * 0.5, z: cz, vx: carVel.x + Math.cos(a) * 10, vy: carVel.y + Math.sin(a) * 6, vz: carVel.z * 0.95, jitter: 2, life: 0.4, s0: 0.25, s1: 1.2, color: '#ffffff', hdr: 1.6, alpha: 0.75, drag: 0.8 }); } }
-    else if (ev.e === 'boost' || ev.e === 'mach' || ev.e === 'surge') fx.emit({ x, y: y + 0.6, z: z + 2.2, vz: 10, jitter: 5, jitterY: 3, life: 0.6, s0: 0.5, s1: 0.1, color: ev.e === 'mach' ? '#ffffff' : ev.e === 'surge' ? '#7dffbf' : level.pickups.air, hdr: 3, drag: 2 }, ev.e === 'mach' ? 60 : 26);
+    else if (ev.e === 'boost' || ev.e === 'mach' || ev.e === 'surge') fx.emit({ x, y: y + 0.6, z: z + 2.2, vz: ev.e === 'surge' ? 14 : 10, jitter: ev.e === 'surge' ? 8 : 5, jitterY: ev.e === 'surge' ? 5 : 3, life: ev.e === 'surge' ? 0.85 : 0.6, s0: ev.e === 'surge' ? 1.2 : 0.5, s1: ev.e === 'surge' ? 0.2 : 0.1, color: ev.e === 'mach' ? '#ffffff' : ev.e === 'surge' ? '#7dffbf' : level.pickups.air, hdr: ev.e === 'surge' ? 4 : 3, drag: 2 }, ev.e === 'mach' ? 60 : ev.e === 'surge' ? 70 : 26);
     else if (ev.e === 'caught' && s.cfg?.rocket) { const R = s.cfg.rocket, zx = R.x, zy = (R.descent?.catchY || R.base) + 6, zz = -(C.ROAD_LEN + R.z); for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2; fx.emit({ x: zx + Math.cos(a) * 6, y: zy, z: zz + Math.sin(a) * 6, vx: Math.cos(a) * 22, vy: 6, vz: Math.sin(a) * 22, jitter: 4, life: 1.0, s0: 2.2, s1: 8, color: '#fff3c0', hdr: 2.6, alpha: 0.7, drag: 0.9 }); } }
   }
   const api = { ready: true, post: false, levels: LEVELS, gov, render, event, stats, level, renderer, scene, camera, car, debugCam: null, reset() { fx.clear(); cam.init = false; carPrev = null; } };

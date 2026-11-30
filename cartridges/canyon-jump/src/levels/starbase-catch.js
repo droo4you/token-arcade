@@ -3,8 +3,9 @@
    on an offshore pad in the jump. The sim road is straight; the winding road, floodlights, chopsticks and catch
    flash are render-only. Guided descent (air.rocket.descent) is a fixed tick clock plus a steering term, same
    idea as Starbase's guided launch, so the booster drops through the flight line and settles into the arms as
-   you arrive. A Catch Boost pickup (air.rocket.surge) hangs on the open side. Sky rings and AIR cans never
-   spawn above air.rewardMaxY, so camping the 700 m ceiling doesn't feed pickups. */
+   you arrive. A Catch Boost pickup (air.rocket.surge) hangs on the open side. Five weaving ring routes with
+   an AIR tank on each arc cross the jump. Sky rings and AIR cans never spawn above air.rewardMaxY, so camping
+   the 700 m ceiling doesn't feed pickups. */
 (function (root) {
   'use strict';
   const LEVEL = {
@@ -73,7 +74,15 @@
       thin: { y: 120, span: 400, k: 7, vFloor: 50 },
       recover: { v: 38, engage: -0.24, until: -0.14, blend: true, rate: 1.6, maxDrop: 0.35, stallFree: 28 },
       lipGrace: { depth: 4, reach: 6, keep: 0.8 },
-      back: { from: 0.5, ringLine: 0.35, rings: 3, can: 0.2 },
+      // Weaving ring routes (from / span are meters past the lip). 22 rings + 5 AIR tanks, all under rewardMaxY.
+      // A gap around the booster (z ≈ ROAD_LEN+1100) is left clear so the Catch Boost / chopsticks stay readable.
+      routes: [
+        { id: 'lip-climb', from: 160, span: 340, rings: 4, x0: 10, x1: -16, y0: 52, y1: 115, swellX: -14, swellY: 20, air: 'apex' },
+        { id: 'mid-dip', from: 540, span: 400, rings: 5, x0: -14, x1: 16, y0: 120, y1: 108, swellX: 18, swellY: -24, air: 'apex' },
+        { id: 'pre-stack', from: 820, span: 180, rings: 3, x0: 4, x1: -22, y0: 110, y1: 124, swellX: -8, swellY: 8, air: 'end' },
+        { id: 'post-catch', from: 1340, span: 400, rings: 5, x0: 14, x1: -16, y0: 90, y1: 100, swellX: -20, swellY: 32, air: 'apex' },
+        { id: 'far-climb', from: 1880, span: 380, rings: 5, x0: -12, x1: 18, y0: 95, y1: 160, swellX: 16, swellY: 18, air: 'end' },
+      ],
       gust: { vx: 5, rate: 0.5, from: 0.2, to: 0.8 },
       // Super Heavy booster over an offshore pad 1.1 km past the lip, on the flight line; Mechazilla 26 m to the right.
       // Descent lights 700 m before the ramp, then steers down through your line and commits to the chopsticks as you arrive.

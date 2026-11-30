@@ -48,3 +48,11 @@ test('decodeSync accepts iOS Safari deflate-raw (missing trailing empty block)',
   assert.deepEqual(RP.decodeSync(code), d);
   assert.deepEqual(RP.decodeSync(RP.encodeZSync(d)), d, 'finished zlib streams still decode');
 });
+
+test('encodeZSync still produces a CJZ1 that decodeSync reads (and the iOS Z_SYNC_FLUSH path still works)', async () => {
+  const d = { v: 1, level: 'starbase-catch', seed: 11, ticks: 6, rle: [[6, '0p50']], result: { reason: 'landed', total: 99 } };
+  const z = RP.encodeZSync(d);
+  assert.ok(z.startsWith('CJZ1.starbase-catch.'), z.slice(0, 40));
+  assert.deepEqual(RP.decodeSync(z), d);
+  assert.deepEqual(await RP.encodeZ(d).then(c => RP.decodeSync(c)), d);
+});

@@ -82,16 +82,32 @@ test('rewardMaxY caps sky rings and AIR cans even when the car is at the ceiling
   assert.ok(rewards.every(p => p.y <= cap), 'a reward spawned above the cap: ' + Math.max(...rewards.map(p => p.y)));
 });
 
-test('back half of the gap still carries a few sparse ring clusters and AIR cans, all under the cap', () => {
-  const from = S.C.ROAD_LEN + S.C.CANYON_W * SC.air.back.from, cap = SC.air.rewardMaxY;
-  let rings = 0, cans = 0, high = 0;
-  for (let seed = 1; seed <= 10; seed++) {
-    const s = fly(seed).s;
-    const br = s.rings.filter(r => r.back && r.z >= from), bc = s.skyPickups.filter(p => p.back && p.type === 'air');
-    rings += br.length; cans += bc.length; high += br.concat(bc).filter(p => p.y > cap).length;
+test('weaving ring routes: 4–6 authored arcs, ~18–26 rings, an AIR tank on each, all under the cap', () => {
+  const routes = SC.air.routes; assert.ok(routes && routes.length >= 4 && routes.length <= 6, '4-6 routes');
+  const cap = SC.air.rewardMaxY;
+  const s = S.newRun(7, SC.air);
+  Object.assign(s, { phase: 'sky', z: S.C.ROAD_LEN + 200, x: 0, y: 120, m: 100, gam: 0, vx: 0, launchT: 0, rkTick: 1, rkY: 200, rkVy: 0, rkSurge: true });
+  while (!s.over && s.z < S.C.ROAD_LEN + S.C.CANYON_W - 80) { s.y = 120; s.gam = 0; s.m = 100; S.step(s, { pitch: 0 }); s.events.length = 0; }
+  const rings = s.rings.filter(r => r.route), cans = s.skyPickups.filter(p => p.route && p.type === 'air');
+  assert.ok(rings.length >= 18 && rings.length <= 26, `route rings ${rings.length}`);
+  assert.equal(cans.length, routes.length, 'one AIR tank per route');
+  assert.ok(rings.concat(cans).every(p => p.y <= cap), 'a route reward spawned above the cap');
+  const ids = new Set(rings.map(r => r.route));
+  assert.equal(ids.size, routes.length, 'every route placed at least one ring');
+  for (const rt of routes) {
+    const arc = rings.filter(r => r.route === rt.id).sort((a, b) => a.z - b.z);
+    assert.ok(arc.length >= 3 && arc.length <= 5, rt.id + ' ring count');
+    const xs = arc.map(r => r.x), ys = arc.map(r => r.y);
+    assert.ok(Math.max(...xs) - Math.min(...xs) > 6, rt.id + ' weaves in X');
+    assert.ok(Math.max(...ys) - Math.min(...ys) > 6, rt.id + ' climbs or dips in Y');
+    // not a straight/flat line: mid point breaks the chord
+    if (arc.length >= 3) {
+      const a = arc[0], b = arc[arc.length - 1], mid = arc[Math.floor(arc.length / 2)];
+      const t = (mid.z - a.z) / Math.max(1e-6, b.z - a.z);
+      const lx = a.x + (b.x - a.x) * t, ly = a.y + (b.y - a.y) * t;
+      assert.ok(Math.hypot(mid.x - lx, mid.y - ly) > 3, rt.id + ' is a curve, not a straight cluster');
+    }
   }
-  assert.ok(rings >= 40 && rings <= 200 && cans >= 8 && cans <= 45, `rings ${rings} cans ${cans}`);
-  assert.equal(high, 0, 'no back-half rewards above the cap');
 });
 
 test('flying into the booster body or Mechazilla ends the run', () => {
@@ -131,6 +147,13 @@ test('a careful pilot clears it; flying straight at the booster does not; distan
   assert.ok(grabs >= 10 && grabs <= 30, `Catch Boost grabs ${grabs}/100 (target ~10-25%)`);
   assert.ok(best, 'bot lands at least one run'); assert.ok(best.sc.pastRim > 0);
   assert.ok(best.sc.tricks < best.sc.distance, 'tricks never outscore distance');
-  const straight = s => { const i = S.bot(s); if (s.phase === 'sky' && s.z < S.C.ROAD_LEN + SC.air.rocket.z + 50) i.steer = -s.x * 0.3; return i; };
+  const straight = s => {
+    const i = S.bot(s), k = s.cfg.rocket && S.rocketAt(s);
+    if (s.phase === 'sky' && k && k.z - s.z < 700 && k.z - s.z > -20) {
+      i.steer = Math.max(-1, Math.min(1, -s.x));
+      i.pitch = Math.max(-1, Math.min(1, ((k.yB + 25) - s.y) * 0.12));
+    }
+    return i;
+  };
   const r = fly(1, straight); assert.equal(r.s.reason, 'air'); assert.ok(r.ev.some(e => e.e === 'crash' && e.what === 'rocket'));
 });

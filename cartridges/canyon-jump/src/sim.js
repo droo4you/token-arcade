@@ -255,6 +255,23 @@
      flyable gap between them, and each type lives in its own altitude band. Rewards sit on risky lines: boost rings
      and AIR cans hug a hazard (just outside its hitbox, inside its near-miss radius), and dive gates (descending
      ring lines) pay out speed for trading height. */
+  /* A weaving ring arc: x/y follow a lerp plus a sin-swell so the line climbs, dips, and banks in X. */
+  function routePoints(rt, roadLen, yHi, yMin) {
+    const z0 = roadLen + rt.from, z1 = z0 + rt.span, n = rt.rings | 0, pts = [];
+    const at = (t) => {
+      const x = rt.x0 + (rt.x1 - rt.x0) * t + (rt.swellX || 0) * Math.sin(Math.PI * t);
+      const y = clamp(rt.y0 + (rt.y1 - rt.y0) * t + (rt.swellY || 0) * Math.sin(Math.PI * t), (yMin || 8) + 4, yHi - 6);
+      const z = z0 + (z1 - z0) * t;
+      return { x, y, z, t };
+    };
+    for (let k = 0; k < n; k++) { const p = at(n <= 1 ? 0.5 : k / (n - 1)); pts.push({ kind: 'ring', x: p.x, y: p.y, z: p.z, t: p.t, i: k }); }
+    if (rt.air) {
+      const t = rt.air === 'end' ? 1 : rt.air === 'start' ? 0 : 0.5;
+      const p = at(t), dz = rt.air === 'end' ? 12 : rt.air === 'start' ? -10 : 10;
+      pts.push({ kind: 'air', x: p.x, y: p.y, z: p.z + dz, t });
+    }
+    return pts;
+  }
   function spawnSkyChunk(s) {
     const i = s.skyChunk++;
     const r = rng((s.seed + 0x51ed27 + i * 7919) >>> 0);
@@ -287,22 +304,23 @@
       const roll = r(), side = r() < 0.5 ? 1 : -1;
       if (roll < 0.45) { // boost ring above/below the hazard
         const d = o.r + C.RING_R + RING_GAP + swayY(o), ry = clamp(o.y + side * d, yMin, yHi - 6);
-        if (Math.abs(ry - o.y) >= d - 1e-9) s.rings.push({ x: o.x, y: ry, z: o.z, taken: false, risky: true, host: o.type, phase: o.phase });
+        // A.routes levels replace these scattered rings with authored weave routes (RNG stream stays identical).
+        if (!A.routes && Math.abs(ry - o.y) >= d - 1e-9) s.rings.push({ x: o.x, y: ry, z: o.z, taken: false, risky: true, host: o.type, phase: o.phase });
       } else if (roll < 0.75) { // AIR can tucked against it
         const d = o.r + CAN_GAP + swayY(o), cy = clamp(o.y + side * d, yMin, yHi - 5);
-        if (Math.abs(cy - o.y) >= d - 1e-9) s.skyPickups.push({ type: 'air', x: o.x, y: cy, z: o.z, taken: false, risky: true, phase: o.phase });
+        if (!A.routes && Math.abs(cy - o.y) >= d - 1e-9) s.skyPickups.push({ type: 'air', x: o.x, y: cy, z: o.z, taken: false, risky: true, phase: o.phase });
       }
     }
     if (r() < 0.32) { // dive gate: three rings stepping down
       const gx = (r() * 2 - 1) * C.SKY_X * 0.6, gz = z0 + r() * C.SKY_CHUNK * 0.5;
       for (let k = 0; k < 3; k++) {
         const ring = { x: gx, y: clamp(s.y - 6 - k * 7, yMin + 4, yHi - 6), z: gz + k * 30, taken: false, risky: false, gate: k };
-        if (clearOf(ring.x, ring.y, ring.z, C.RING_R)) s.rings.push(ring);
+        if (!A.routes && clearOf(ring.x, ring.y, ring.z, C.RING_R)) s.rings.push(ring);
       }
     }
     if (r() < 0.5) {
       const p = { type: r() < 0.3 ? 'air' : 'orb', z: z0 + r() * C.SKY_CHUNK, x: (r() * 2 - 1) * 18, y: clamp(s.y + (r() - 0.3) * 30, yMin, yHi - 5), taken: false };
-      if (clearOf(p.x, p.y, p.z, 2.6)) s.skyPickups.push(p);
+      if (!A.routes && clearOf(p.x, p.y, p.z, 2.6)) s.skyPickups.push(p);
     }
     // Optional high-band rewards (level air.high). Own RNG stream so the main chunk draws above stay identical.
     // Only when already flying high, so it rewards the float without luring low Mach dives upward.
@@ -355,6 +373,25 @@
       if (g() < Gz.thermal) {
         const zc = z0 + g() * C.SKY_CHUNK;
         s.drafts.push({ x: (g() * 2 - 1) * C.SKY_X * 0.6, z: zc, r: Gz.r, w: Gz.w, top: Gz.top, bottom: -C.CANYON_DEPTH, gain: 0, max: Gz.maxGain, gorge: true });
+      }
+    }
+    // Authored weaving ring routes (level air.routes). Catch-only today; other levels leave this unset so
+    // spawn is tick-identical. Own data, no extra RNG. Rings + an AIR can at the apex or end of each arc.
+    if (A.routes) {
+      const nudges = [[0, 0, 0], [5, 0, 3], [-5, 0, 3], [0, 5, 3], [0, -5, 3], [8, 0, 6], [-8, 0, 6]];
+      const place = (p, rad, put) => {
+        for (const [dx, dy, dz] of nudges) {
+          const x = p.x + dx, y = clamp(p.y + dy, yMin + 4, yHi - 6), z = p.z + dz;
+          if (clearOf(x, y, z, rad)) { put(x, y, z); return; }
+        }
+        put(p.x, clamp(p.y, yMin + 4, yHi - 6), p.z); // keep the authored line even if a hazard is close
+      };
+      for (const rt of A.routes) {
+        for (const p of routePoints(rt, C.ROAD_LEN, yHi, yMin)) {
+          if (p.z < z0 || p.z >= z0 + C.SKY_CHUNK) continue;
+          if (p.kind === 'ring') place(p, C.RING_R, (x, y, z) => s.rings.push({ x, y, z, taken: false, risky: false, route: rt.id }));
+          else place(p, 2.6, (x, y, z) => s.skyPickups.push({ type: 'air', x, y, z, taken: false, route: rt.id }));
+        }
       }
     }
   }
