@@ -117,9 +117,17 @@
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
   #save .wrap { max-width: 560px; margin: 0 auto; padding: 34vh max(18px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); display: grid; gap: 14px; }
   #save .head { display: grid; gap: 6px; }
+  #save .headRow { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  #save .headCopy { flex: 1; min-width: 0; display: grid; gap: 6px; }
   #save .mc { font: 700 11px var(--font); letter-spacing: .22em; color: var(--mute); text-transform: uppercase; }
-  #save .file { font: 900 clamp(24px, 7vw, 40px)/1 var(--font); letter-spacing: -.03em; word-break: break-word; }
+  #save .file { font: 900 clamp(20px, 5.5vw, 36px)/1.08 var(--font); letter-spacing: -.035em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #save .to { font-size: 15px; color: var(--mute); }
+  #save .replayBtn { flex: 0 0 40px; width: 40px; height: 40px; min-width: 40px; min-height: 40px; padding: 0; justify-content: center; gap: 0;
+    font: 700 18px/1 var(--font); letter-spacing: 0; }
+  @media (max-width: 430px) {
+    #save .file { font-size: clamp(18px, 5.1vw, 22px); }
+    #save .replayBtn { flex-basis: 36px; width: 36px; height: 36px; min-width: 36px; min-height: 36px; font-size: 16px; }
+  }
   #save .to b { color: var(--ink); }
   #save .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   #save .stat { border-radius: 14px; padding: 11px 13px; background: #fff; box-shadow: 0 2px 10px rgba(30,28,34,.06); }
@@ -336,12 +344,20 @@
 <div id="tip" role="dialog" aria-live="polite"><div class="k" id="tipK"></div><h3 id="tipH"></h3><p id="tipP"></p><button type="button" id="tipOk">LET'S GO</button></div>
 <div id="save" role="dialog" aria-label="Save file">
   <div class="wrap">
-    <div class="head"><div class="mc">Memory card (PS2) · slot 1</div><div class="file">DROOBER_CAREER.sav</div><div class="to">Delivered to <b id="svTo">YOUR TEAM</b> by hand, in <b id="svTime">0:00</b></div></div>
+    <div class="head">
+      <div class="mc">Memory card (PS2) · slot 1</div>
+      <div class="headRow">
+        <div class="headCopy">
+          <div class="file">DROOBER_CAREER.sav</div>
+          <div class="to">Delivered to <b id="svTo">YOUR TEAM</b> by hand, in <b id="svTime">0:00</b></div>
+        </div>
+        <button class="chip replayBtn" id="svAgain" type="button" aria-label="Replay" title="Replay">↺</button>
+      </div>
+    </div>
     <section id="showcaseResult" aria-label="Run results and personal bests" hidden>
       <div class="rr-medal"><span>DELIVERY COMPLETE</span><b id="showcaseClock"></b><strong id="showcaseCount"></strong></div>
       <div class="rr-best"><div><span>FASTEST DELIVERY</span><b id="showcaseDelivery"></b></div><div><span>FASTEST 100%</span><b id="showcaseFull"></b></div></div>
       <p id="showcaseNote"></p>
-      <button class="btn alt" type="button" onclick="document.getElementById('svAgain').click()">RUN IT BACK</button>
     </section>
     <div id="finaleEmotes" role="group" aria-label="Choose Droober’s celebration" hidden><span>CELEBRATE</span><button type="button" data-move="disco" aria-pressed="false">Disco Point</button><button type="button" data-move="heels" aria-pressed="false">Heel-toe</button><button type="button" data-move="charleston" aria-pressed="false">Charleston</button></div>
     <div id="applicationActions" hidden><a href="https://droober.me/resume" class="btn" target="_blank" rel="noopener">VIEW RESUME</a><a href="mailto:droober.business@gmail.com" class="btn alt">CONTACT DROOBER</a></div>
@@ -370,7 +386,6 @@
     <div class="sheet"><h2 id="svName"></h2><p class="role" id="svRole"></p><p class="base" id="svBase"></p><ul class="xp" id="svXp"></ul></div>
     <div class="acts" id="svActs"></div>
     <p class="reach" id="svReach"></p>
-    <button class="btn alt" id="svAgain" type="button">RUN IT BACK</button>
     <p id="signature" class="signature" hidden>The Internet Is Fun.</p><p class="fine" id="runStack" hidden>Resume Run · Three.js · Droober character work in Blender</p><p class="fine" id="svFine"></p>
   </div>
 </div>
