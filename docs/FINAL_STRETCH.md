@@ -1,3 +1,5 @@
+> Historical release and agent handoff notes. For current releases and operating limits, start with [current status](STATUS.md) and the [docs guide](README.md).
+
 ## Current Codex release update
 
 - Production deploys from `main`; Grok commit `c4865e0` is included.

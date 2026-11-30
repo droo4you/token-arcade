@@ -2,7 +2,7 @@
 
 **The Internet Is Fun.** A browser arcade for community games, with instant guest play, shared player profiles and server-verified competitive runs.
 
-[Play the arcade](https://token-arcade.onrender.com/) · [Current status](docs/STATUS.md) · [How I build it](docs/HOW_ITS_BUILT.md) · [CI runs](https://github.com/droo4you/token-arcade/actions/workflows/ci.yml)
+[Play the arcade](https://token-arcade.onrender.com/) · [Current status](docs/STATUS.md) · [Docs guide](docs/README.md) · [How I build it](docs/HOW_ITS_BUILT.md) · [CI runs](https://github.com/droo4you/token-arcade/actions/workflows/ci.yml)
 
 ## Start here
 
