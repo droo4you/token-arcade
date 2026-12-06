@@ -5,6 +5,7 @@ import { ArcadeStore } from "../src/store.ts";
 import { createArcadeServer } from "../src/server.ts";
 import { FundedRaids } from "../src/fundedRaids.ts";
 import { loadSkrumpeySim, skrumpeySeed } from "../src/skrumpeyVerification.ts";
+import { jsonRequest } from "./httpClient.ts";
 
 const gameId = "skrumpey-slide";
 async function setup(version = "1.4.0") {
@@ -17,12 +18,7 @@ async function setup(version = "1.4.0") {
   const server = createArcadeServer({ store, authSettings: { localDemoMode: true }, staticRoot: "nonexistent" });
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-  const api = async (path: string, body?: unknown, player = "alice") => {
-    const response = await fetch(origin + path, { method: body === undefined ? "GET" : "POST",
-      headers: { authorization: `Bearer local-demo:${player}`, "content-type": "application/json" },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-    return { status: response.status, body: await response.json() as any };
-  };
+  const api = (path: string, body?: unknown, player = "alice") => jsonRequest(origin, path, { demoUser: player, body });
   const draft = { gameId, name: "Rescue raid", communityId: "skrumpeys", objective: "score", maxAttempts: 3,
     seed: "shared-skrumpey-course", startsAt: new Date(Date.now() - 1000).toISOString(), endsAt: new Date(Date.now() + 900000).toISOString(), reward: { type: "none" } };
   const create = async (extra = {}) => (await api("/api/admin/raids", { ...draft, ...extra }, "admin")).body.raid as Raid & { readiness: { ready: boolean } };

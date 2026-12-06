@@ -8,6 +8,7 @@ import type { GameRunConfig, GameRunResult, Raid } from "../../../packages/sdk/s
 import { createMoodVerifier } from "../src/moodVerification.ts";
 import { ArcadeStore } from "../src/store.ts";
 import { createArcadeServer } from "../src/server.ts";
+import { jsonRequest } from "./httpClient.ts";
 const require = createRequire(import.meta.url);
 const M = require("../../../cartridges/emonad-cabinet/releases/2.0.0/sim.js");
 const P = require("../../../cartridges/emonad-cabinet/releases/2.0.0/progress.js");
@@ -79,7 +80,7 @@ test("Mood raid uses three attempts and one seed; best Mood then Good Vibes rank
   const store = new ArcadeStore(":memory:", true), server = createArcadeServer({store,authSettings:{localDemoMode:true},staticRoot:"nonexistent"});
   await new Promise<void>(r=>server.listen(0,"127.0.0.1",r));
   const origin=`http://127.0.0.1:${(server.address() as {port:number}).port}`;
-  const api=async(path:string,body?:unknown,player="alice")=>{const r=await fetch(origin+path,{method:body?"POST":"GET",headers:{authorization:`Bearer local-demo:${player}`,"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,body:await r.json() as any};};
+  const api = (path: string, body?: unknown, player = "alice") => jsonRequest(origin, path, { demoUser: player, body });
   const raid: Raid={id:"mood-raid",gameId:"emonad-cabinet",name:"Mood raid",communityId:"emonad",objective:"score",seed:"shared",maxAttempts:3,startsAt:new Date(Date.now()-10000).toISOString(),endsAt:new Date(Date.now()+60000).toISOString(),reward:{type:"none"},feeSplitBps:{prize:0,community:0,treasury:10000},status:"open",rules:{viewportWidth:390,viewportHeight:844}};
   raid.gameVersion = store.getGame("emonad-cabinet")!.manifest.version;
   store.saveRaid(raid);

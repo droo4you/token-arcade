@@ -7,6 +7,7 @@ import type { GameRunConfig, GameRunResult } from "../../../packages/sdk/src/ind
 import { moodSim } from "../src/moodVerification.ts";
 import { createArcadeServer } from "../src/server.ts";
 import { ArcadeStore } from "../src/store.ts";
+import { jsonRequest } from "./httpClient.ts";
 
 test("real cartridge replays pass issued HTTP sessions and update isolated Cabinet standings", async () => {
   const store = new ArcadeStore(":memory:", false);
@@ -14,14 +15,7 @@ test("real cartridge replays pass issued HTTP sessions and update isolated Cabin
   const server = createArcadeServer({ store, authSettings: { localDemoMode: true }, staticRoot: "nonexistent-build" });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const request = async (path: string, body?: unknown) => {
-    const response = await fetch(origin + path, {
-      method: body === undefined ? "GET" : "POST",
-      headers: { authorization: "Bearer local-demo:replay-player", ...(body === undefined ? {} : { "content-type": "application/json" }) },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-    return { status: response.status, body: await response.json() as any };
-  };
+  const request = (path: string, body?: unknown) => jsonRequest(origin, path, { demoUser: "replay-player", body });
   let acceptedRuns = 0;
   try {
     for (const gameId of ["emonad-cabinet", "two-places"]) {
