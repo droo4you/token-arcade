@@ -56,3 +56,22 @@ test("every launchCabinets() version is registered in CARTRIDGE_RELEASES and eve
     }
   }
 });
+
+test("HTTP check: every CARTRIDGE_RELEASES URL, shared Skrumpey assets, and generated Coindle bundle serve 200 with expected Content-Type", async () => {
+  const checkModulePath = "../../../scripts/check-cartridge-http.mjs";
+  const { verifyCartridgeHttp } = await import(checkModulePath) as {
+    verifyCartridgeHttp(options?: { origin?: string; requireGenerated?: boolean }): Promise<{ origin: string; checked: string[] }>;
+  };
+  // When run before `npm run build:cartridges` on a fresh checkout, check all tracked
+  // releases + shared assets; once generated Coindle exists (or via `npm run check:cartridges`
+  // after build in CI / pre-release), generated Coindle assets are verified too.
+  const hasGeneratedCoindle = existsSync(resolve("cartridges/coindle/arcade-dist/1.1.1/index.html"));
+  const result = await verifyCartridgeHttp({ requireGenerated: hasGeneratedCoindle });
+  assert.ok(result.checked.includes("/skrumpey-slide/v/1.4.0/assets/models/10.glb"));
+  assert.ok(result.checked.includes("/emonad-cabinet/v/2.1.0/"));
+  if (hasGeneratedCoindle) {
+    assert.ok(result.checked.includes("/coindle/v/1.1.1/"));
+    assert.ok(result.checked.some((p) => p.startsWith("/coindle/v/1.1.1/assets/") && p.endsWith(".js")));
+    assert.ok(result.checked.some((p) => p.startsWith("/coindle/v/1.1.1/assets/") && p.endsWith(".css")));
+  }
+});
