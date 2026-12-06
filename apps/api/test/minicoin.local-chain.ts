@@ -13,6 +13,7 @@ import { ArcadeAuth, type Identity } from "../src/auth.ts";
 import { moodSim } from "../src/moodVerification.ts";
 import { createArcadeServer } from "../src/server.ts";
 import { ArcadeStore } from "../src/store.ts";
+import { jsonRequest } from "./httpClient.ts";
 
 const contractsRoot = resolve("contracts");
 process.chdir(contractsRoot);
@@ -75,13 +76,8 @@ test("local founder rehearsal associates an experimental Minicoin with a playabl
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    const call = async (path: string, method = "GET", body?: unknown, bearer = founderToken) => {
-      const response = await fetch(origin + path, {
-        method, headers: { authorization: `Bearer ${bearer}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      });
-      return { status: response.status, body: await response.json() as any };
-    };
+    const call = (path: string, method = "GET", body?: unknown, bearer = founderToken) =>
+      jsonRequest(origin, path, { method, bearer, body });
     return { server, store, call };
   };
   const disabled = await makeServer(false);

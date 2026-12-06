@@ -6,6 +6,7 @@ import { createSkipBoardsVerifier, skipRules, skipBoardRules } from "../src/skip
 import { loadSkipSim, skipSeed, decodeSkipInput, SKIP_HAND_X, SKIP_HAND_ALT } from "../src/skipVerification.ts";
 import { ArcadeStore } from "../src/store.ts";
 import { createArcadeServer } from "../src/server.ts";
+import { jsonRequest } from "./httpClient.ts";
 
 const open = { up: { arm: 2, rock: 2 }, rock: 17, rocks: 3, rank: 2 };
 function played(config: GameRunConfig): GameRunResult {
@@ -60,10 +61,7 @@ test("Skip HTTP boards stay separate and a shared-seed raid atomically assigns Z
   const server = createArcadeServer({ store, authSettings: { localDemoMode: true }, staticRoot: "no-build" });
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const api = async (path: string, body?: unknown, who = "player") => {
-    const r = await fetch(origin + path, { method: body === undefined ? "GET" : "POST", headers: { authorization: `Bearer local-demo:${who}`, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-    return { status: r.status, body: await r.json() as any };
-  };
+  const api = (path: string, body?: unknown, who = "player") => jsonRequest(origin, path, { demoUser: who, body });
   const complete = async (config: GameRunConfig) => {
     const result = played(config);
     store.db.prepare("UPDATE run_sessions SET json = ? WHERE id = ?").run(JSON.stringify(config), config.runId);

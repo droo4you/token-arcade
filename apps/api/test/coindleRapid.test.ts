@@ -7,6 +7,7 @@ import { createArcadeServer } from "../src/server.ts";
 import { ArcadeStore } from "../src/store.ts";
 import { createCoindleRapid, judge, RAPID_RULES, RAPID_RAID_RULES } from "../src/coindleRapid.ts";
 import { COINS } from "../../../cartridges/coindle/src/lib/coins.ts";
+import { jsonRequest } from "./httpClient.ts";
 
 const live = COINS.filter((coin) => !coin.retired);
 const runId = "11111111-2222-3333-4444-555555555555";
@@ -137,10 +138,7 @@ let base = "";
 before(async () => { await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve)); base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`; });
 after(async () => { await new Promise<void>((resolve) => server.close(() => resolve())); store.close(); });
 async function api(path: string, options: { method?: string; auth?: string; body?: unknown } = {}) {
-  const response = await fetch(base + path, { method: options.method ?? "GET",
-    headers: { ...(options.auth ? { authorization: `Bearer local-demo:${options.auth}` } : {}), ...(options.body !== undefined ? { "content-type": "application/json" } : {}) },
-    ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}) });
-  return { status: response.status, body: await response.json() as any };
+  return jsonRequest(base, path, { method: options.method ?? "GET", demoUser: options.auth, body: options.body });
 }
 const answerOf = (id: string) => (JSON.parse((store.db.prepare("SELECT json FROM coindle_rapid WHERE run_id = ?").get(id) as { json: string }).json)).current.answer as string;
 

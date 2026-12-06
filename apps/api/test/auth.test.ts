@@ -11,6 +11,7 @@ import type { GameRunConfig, GameRunResult } from "../../../packages/sdk/src/ind
 import { ArcadeAuth, type Identity } from "../src/auth.ts";
 import { createArcadeServer } from "../src/server.ts";
 import { ArcadeStore } from "../src/store.ts";
+import { jsonRequest } from "./httpClient.ts";
 
 const appId = "privy-test-app";
 const playerId = "did:privy:passport-player";
@@ -34,12 +35,7 @@ async function close(server: Server): Promise<void> {
 }
 
 async function request(origin: string, path: string, bearer?: string, body?: unknown) {
-  const response = await fetch(origin + path, {
-    method: body === undefined ? "GET" : "POST",
-    headers: { ...(bearer ? { authorization: `Bearer ${bearer}` } : {}), ...(body === undefined ? {} : { "content-type": "application/json" }) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
-  return { status: response.status, body: await response.json() as any };
+  return jsonRequest(origin, path, { bearer, body });
 }
 
 test("signed Privy bearer gates Passport and verified Cabinet scores across sign-in and API restart", async () => {

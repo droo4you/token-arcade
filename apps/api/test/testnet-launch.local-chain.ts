@@ -8,6 +8,7 @@ import { custom } from "viem";
 import { createArcadeServer } from "../src/server.ts";
 import { ArcadeStore } from "../src/store.ts";
 import { TestnetMinicoinService } from "../src/testnet-minicoin.ts";
+import { jsonRequest } from "./httpClient.ts";
 
 const root = resolve("contracts");
 process.env.APPDATA = join(root, ".data/appdata");
@@ -32,13 +33,9 @@ test("creator request -> exact admin approval -> one token deployment -> restart
   const server = createArcadeServer({ store, authSettings: { localDemoMode: true }, testnetMinicoinSettings: settings, staticRoot: "nonexistent" });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const call = async (role: string, action = "", body?: unknown) => {
+  const call = (role: string, action = "", body?: unknown) => {
     const prefix = ["approve", "reject"].includes(action) ? "admin" : "creator";
-    const response = await fetch(`${origin}/api/${prefix}/games/emonad-cabinet/testnet-minicoin${action ? `/${action}` : ""}`, {
-      method: body === undefined ? "GET" : "POST", headers: { authorization: `Bearer local-demo:${role}`, "content-type": "application/json" },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-    return { status: response.status, body: await response.json() as any };
+    return jsonRequest(origin, `/api/${prefix}/games/emonad-cabinet/testnet-minicoin${action ? `/${action}` : ""}`, { demoUser: role, body });
   };
   const input = { name: "Arcade Test", symbol: "TARC", metadataURI: "https://example.com/test.json", initialSupply: "1000000000000000000000000" };
   try {
