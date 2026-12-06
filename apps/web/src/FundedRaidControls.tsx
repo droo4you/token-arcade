@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import type { Raid } from "../../../packages/sdk/src/index";
-import { api, messageFor } from "./api";
-import { useArcadeAuth } from "./auth";
+import type { Raid } from "../../../packages/sdk/src/index.ts";
+import { api, messageFor } from "./api.ts";
+import { useArcadeAuth } from "./auth.tsx";
 
 export function FundedRaidControls() {
   const auth = useArcadeAuth();

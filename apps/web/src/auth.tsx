@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { PrivyProvider, useCreateWallet, usePrivy, useSendTransaction, useSignMessage } from "@privy-io/react-auth";
 import { mainnet, monadTestnet } from "viem/chains";
-import { checkWalletSigning } from "./walletSigning";
+import { checkWalletSigning } from "./walletSigning.ts";
 
 export type DemoRole = "player" | "admin" | null;
 

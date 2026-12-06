@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import type { FreePlayReport } from "../../api/src/freePlayAnalytics";
-import { api, messageFor } from "./api";
-import { useArcadeAuth } from "./auth";
+import type { FreePlayReport } from "../../api/src/freePlayAnalytics.ts";
+import { api, messageFor } from "./api.ts";
+import { useArcadeAuth } from "./auth.tsx";
 
 const number = (value: number | undefined) => value === undefined ? "—" : value.toLocaleString(undefined, { maximumFractionDigits: 1 });
 const label = (key: string) => key.replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2");
