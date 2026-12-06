@@ -1,4 +1,4 @@
-import type { GameRunConfig, GameRunResult, TokenArcadeGame } from "../../../packages/sdk/src/index";
+import type { GameRunConfig, GameRunResult, TokenArcadeGame } from "../../../packages/sdk/src/index.ts";
 import { getWarmupSequence, scoreWarmupProof, WARMUP_ROUNDS, type WarmupProof } from "../../../packages/sdk/src/warmup.ts";
 
 const symbols = ["●", "◆", "▲", "✳"];
