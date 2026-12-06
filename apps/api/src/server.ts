@@ -894,7 +894,7 @@ export function createArcadeServer(options: ApiOptions = {}): Server {
               if (manifest.id !== game.manifest.id) fail(400, "INVALID_MANIFEST", "Game ID cannot change");
               if (game.publishedAt && manifest.version === game.manifest.version && JSON.stringify(manifest.playGuide ?? {}) !== JSON.stringify(game.manifest.playGuide ?? {})) fail(409, "VERSION_REQUIRED", "Use a new build version when changing a published challenge");
               if (store.listRaids().some((raid) => raid.gameId === manifest.id && raid.status === "open")) fail(409, "ACTIVE_RAID", "Close and finalize open raids before changing the cartridge");
-              if (store.db.prepare("SELECT 1 FROM run_sessions WHERE game_id = ? AND consumed_at IS NULL AND julianday(json_extract(json, '$.expiresAt')) > julianday('now') LIMIT 1").get(manifest.id)) fail(409, "ACTIVE_RUNS", "Wait for issued runs to finish or expire before updating this game");
+              if (store.hasActiveRun(manifest.id)) fail(409, "ACTIVE_RUNS", "Wait for issued runs to finish or expire before updating this game");
               game.manifest = manifest;
             }
             if (body.community !== undefined) game.community = validateCommunity(body.community);
@@ -1187,7 +1187,7 @@ export function createArcadeServer(options: ApiOptions = {}): Server {
           }
           if (body.manifest !== undefined || body.community !== undefined || body.communityStrategy !== undefined || body.communityConcept !== undefined || body.economy !== undefined) {
             if (game.status === "published") fail(409, "GAME_PUBLISHED", "Pause the game before changing its configuration");
-            if (store.db.prepare("SELECT 1 FROM run_sessions WHERE game_id = ? AND consumed_at IS NULL AND julianday(json_extract(json, '$.expiresAt')) > julianday('now') LIMIT 1").get(game.manifest.id)) fail(409, "ACTIVE_RUNS", "Wait for issued runs to finish or expire before updating this game");
+            if (store.hasActiveRun(game.manifest.id)) fail(409, "ACTIVE_RUNS", "Wait for issued runs to finish or expire before updating this game");
             if (store.listRaids().some((raid) => raid.gameId === game.manifest.id && raid.status === "open")) fail(409, "ACTIVE_RAID", "Close and finalize open raids before updating this game");
             if (body.manifest !== undefined) {
               const manifest = validateManifest(body.manifest);

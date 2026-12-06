@@ -31,6 +31,59 @@ export interface WalletChallenge {
   usedAt?: string;
 }
 
+type LegacyPromotion = {
+  id: string;
+  fromVersion: string;
+  fromAdapter: string;
+  apply(prior: GameRecord, latest: GameRecord, entry: NonNullable<GameRecord["manifest"]["entry"]>): GameRecord;
+};
+
+const versionBump = (toVersion: string): LegacyPromotion["apply"] => (prior, _latest, entry) => ({
+  ...prior,
+  manifest: {
+    ...prior.manifest,
+    version: toVersion,
+    entry: { ...entry, url: new URL(`/${prior.manifest.id}/v/${toVersion}/`, entry.origin).href },
+  },
+});
+
+const fullManifestRollout: LegacyPromotion["apply"] = (prior, latest, entry) => ({
+  ...prior,
+  manifest: {
+    ...prior.manifest,
+    ...latest.manifest,
+    entry: { kind: "iframe", origin: entry.origin, url: new URL(`/${latest.manifest.id}/v/${latest.manifest.version}/`, entry.origin).href },
+  },
+  legacyImportRevision: latest.legacyImportRevision,
+});
+
+// Safe-drain promotions for untouched platform legacy imports. Every entry uses
+// the same ownership, entry-URL, active-run and unsettled-raid guards.
+const LEGACY_PROMOTIONS: readonly LegacyPromotion[] = [
+  {
+    id: "emonad-cabinet",
+    fromVersion: "1.0.0",
+    fromAdapter: "buy-bounce",
+    apply: (prior, latest, entry) => ({
+      ...prior,
+      manifest: {
+        ...prior.manifest,
+        ...latest.manifest,
+        version: "2.0.0",
+        entry: { kind: "iframe", origin: entry.origin, url: new URL("/emonad-cabinet/v/2.0.0/", entry.origin).href },
+      },
+      economy: prior.economy?.status === "enabled" ? prior.economy : latest.economy,
+      legacyImportRevision: 5,
+    }),
+  },
+  { id: "emonad-cabinet", fromVersion: "2.0.0", fromAdapter: "mood-swings", apply: versionBump("2.1.0") },
+  { id: "coindle", fromVersion: "1.1.0", fromAdapter: "coindle-v2", apply: versionBump("1.1.1") },
+  { id: "two-places", fromVersion: "1.1.0", fromAdapter: "two-places-v2", apply: versionBump("1.1.1") },
+  { id: "skip-to-10k", fromVersion: "1.0.0", fromAdapter: "skip-to-10k", apply: fullManifestRollout },
+  { id: "two-places", fromVersion: "1.0.0", fromAdapter: "two-places", apply: fullManifestRollout },
+  { id: "coindle", fromVersion: "1.0.0", fromAdapter: "coindle", apply: fullManifestRollout },
+];
+
 export class ArcadeStore {
   readonly db: DatabaseSync;
   private readonly includeWarmup: boolean;
@@ -105,79 +158,16 @@ export class ArcadeStore {
       ...launchCabinets(process.env.CARTRIDGE_ORIGIN),
     ]) {
       const prior = this.getGame(game.manifest.id);
-      // Reviewed Mood Swings rules upgrade. Keep v1 intact until every issued run
-      // and nonfinal raid has finished. A later API restart retries this migration.
-      if (prior?.manifest.id === "emonad-cabinet" && prior.manifest.version === "1.0.0" &&
-          prior.manifest.adapterId === "buy-bounce" && prior.review?.approvedBy === "platform:legacy-import" && prior.manifest.entry?.kind === "iframe") {
-        const liveRun = (this.db.prepare("SELECT json FROM run_sessions WHERE game_id = ? AND consumed_at IS NULL").all(prior.manifest.id) as JsonRow[])
-          .some(row => Date.parse((JSON.parse(row.json) as GameRunConfig).expiresAt ?? "") > Date.now());
-        const liveRaid = this.listRaids().some(raid => raid.gameId === prior.manifest.id &&
-          raid.status !== "settled" && raid.status !== "cancelled" &&
-          (Date.parse(raid.endsAt) > Date.now() || (raid.funding && !raid.finalResult)));
-        if (!liveRun && !liveRaid) {
-          const origin = prior.manifest.entry.origin;
-          this.saveGame({ ...prior, manifest: { ...prior.manifest, ...game.manifest, version: "2.0.0",
-            entry: { kind: "iframe", origin, url: new URL("/emonad-cabinet/v/2.0.0/", origin).href } },
-            economy: prior.economy?.status === "enabled" ? prior.economy : game.economy, legacyImportRevision: 5 });
-        }
-        continue;
-      }
-      // Owner-approved presentation releases. Assets are deployed before this
-      // switch. Preserve operator edits, issued runs, unsettled events and saves.
-      const presentation = prior?.manifest.id === "emonad-cabinet" && prior.manifest.version === "2.0.0"
-        ? { adapter: "mood-swings", version: "2.1.0" }
-        : prior?.manifest.id === "coindle" && prior.manifest.version === "1.1.0"
-        ? { adapter: "coindle-v2", version: "1.1.1" } : undefined;
-      if (prior && presentation) {
+      const promotion = prior && LEGACY_PROMOTIONS.find((item) => item.id === prior.manifest.id && item.fromVersion === prior.manifest.version);
+      if (prior && promotion) {
         const entry = prior.manifest.entry;
         if (prior.review?.approvedBy === "platform:legacy-import" && !prior.creatorId &&
-            prior.manifest.adapterId === presentation.adapter && entry?.kind === "iframe" &&
-            new URL(entry.url).origin === entry.origin && new URL(entry.url).pathname === `/${prior.manifest.id}/v/${prior.manifest.version}/`) {
-          const liveRun = (this.db.prepare("SELECT json FROM run_sessions WHERE game_id = ? AND consumed_at IS NULL").all(prior.manifest.id) as JsonRow[])
-            .some(row => { const expiry = Date.parse((JSON.parse(row.json) as GameRunConfig).expiresAt ?? ""); return !Number.isFinite(expiry) || expiry > Date.now(); });
-          const liveRaid = this.listRaids().some(raid => raid.gameId === prior.manifest.id && raid.status !== "settled" && raid.status !== "cancelled" &&
-            !(raid.status === "closed" && raid.finalResult && !raid.funding && !raid.entry && raid.reward.type === "none"));
-          if (!liveRun && !liveRaid) this.saveGame({ ...prior, manifest: { ...prior.manifest, version: presentation.version,
-            entry: { ...entry, url: new URL(`/${prior.manifest.id}/v/${presentation.version}/`, entry.origin).href } } });
+            prior.manifest.adapterId === promotion.fromAdapter && entry?.kind === "iframe" &&
+            new URL(entry.url).origin === entry.origin && new URL(entry.url).pathname === `/${prior.manifest.id}/v/${prior.manifest.version}/` &&
+            !this.hasActiveRun(prior.manifest.id) && !this.hasUnsettledRaid(prior.manifest.id)) {
+          this.saveGame(promotion.apply(prior, game, entry));
         }
-        // A subsequent restart retries a drained import; custom cabinets stay put.
-        continue;
-      }
-      // RC crate-trap maintenance release. Never switch a cabinet while an
-      // issued run or unsettled event still depends on its frozen simulation.
-      if (prior?.manifest.id === "two-places" && prior.manifest.version === "1.1.0") {
-        const entry = prior.manifest.entry;
-        if (prior.review?.approvedBy === "platform:legacy-import" && !prior.creatorId &&
-            prior.manifest.adapterId === "two-places-v2" && entry?.kind === "iframe" &&
-            new URL(entry.url).origin === entry.origin && new URL(entry.url).pathname === "/two-places/v/1.1.0/") {
-          const liveRun = (this.db.prepare("SELECT json FROM run_sessions WHERE game_id = ? AND consumed_at IS NULL").all(prior.manifest.id) as JsonRow[])
-            .some(row => { const expiry = Date.parse((JSON.parse(row.json) as GameRunConfig).expiresAt ?? ""); return !Number.isFinite(expiry) || expiry > Date.now(); });
-          const liveRaid = this.listRaids().some(raid => raid.gameId === prior.manifest.id && raid.status !== "settled" && raid.status !== "cancelled" &&
-            !(raid.status === "closed" && raid.finalResult && !raid.funding && !raid.entry && raid.reward.type === "none"));
-          if (!liveRun && !liveRaid) this.saveGame({ ...prior, manifest: { ...prior.manifest, version: "1.1.1",
-            entry: { ...entry, url: new URL("/two-places/v/1.1.1/", entry.origin).href } } });
-        }
-        // Preserve custom/creator cabinets. A later restart retries a drained import.
-        continue;
-      }
-      // Reviewed Passport rollout for untouched platform imports. Preserve the
-      // hosted origin and operator metadata, and never invalidate issued play.
-      if (prior && ["skip-to-10k", "two-places", "coindle"].includes(prior.manifest.id) && prior.manifest.version === "1.0.0") {
-        const entry = prior.manifest.entry;
-        if (prior.review?.approvedBy === "platform:legacy-import" && !prior.creatorId &&
-            prior.manifest.adapterId === prior.manifest.id && entry?.kind === "iframe" &&
-            new URL(entry.url).origin === entry.origin && new URL(entry.url).pathname === `/${prior.manifest.id}/v/1.0.0/`) {
-          const liveRun = (this.db.prepare("SELECT json FROM run_sessions WHERE game_id = ? AND consumed_at IS NULL").all(prior.manifest.id) as JsonRow[])
-            .some(row => { const expiry = Date.parse((JSON.parse(row.json) as GameRunConfig).expiresAt ?? ""); return !Number.isFinite(expiry) || expiry > Date.now(); });
-          const liveRaid = this.listRaids().some(raid => raid.gameId === prior.manifest.id && raid.status !== "settled" && raid.status !== "cancelled" &&
-            !(raid.status === "closed" && raid.finalResult && !raid.funding && !raid.entry && raid.reward.type === "none"));
-          if (!liveRun && !liveRaid) {
-            this.saveGame({ ...prior, manifest: { ...prior.manifest, ...game.manifest,
-              entry: { kind: "iframe", origin: entry.origin, url: new URL(`/${game.manifest.id}/v/${game.manifest.version}/`, entry.origin).href } },
-              legacyImportRevision: game.legacyImportRevision });
-          }
-        }
-        // A later restart retries blocked migrations. Edited cabinets stay put.
+        // A later restart retries a drained import; custom/creator cabinets stay put.
         continue;
       }
       // One narrow correction for v1 imports created during integration. Admin
@@ -416,5 +406,22 @@ export class ArcadeStore {
   countRaidAttempts(playerId: string, raidId: string): number {
     const row = this.db.prepare("SELECT COUNT(*) AS count FROM run_sessions WHERE raid_id = ? AND player_id = ?").get(raidId, playerId) as CountRow;
     return row.count;
+  }
+
+  hasActiveRun(gameId: string, now = Date.now()): boolean {
+    const rows = this.db.prepare("SELECT json FROM run_sessions WHERE game_id = ? AND consumed_at IS NULL").all(gameId) as JsonRow[];
+    return rows.some((row) => {
+      const expiry = Date.parse((JSON.parse(row.json) as GameRunConfig).expiresAt ?? "");
+      return !Number.isFinite(expiry) || expiry > now;
+    });
+  }
+
+  hasUnsettledRaid(gameId: string): boolean {
+    return this.listRaids().some((raid) =>
+      raid.gameId === gameId &&
+      raid.status !== "settled" &&
+      raid.status !== "cancelled" &&
+      !(raid.status === "closed" && raid.finalResult && !raid.funding && !raid.entry && raid.reward.type === "none"),
+    );
   }
 }
