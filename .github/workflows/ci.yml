@@ -33,3 +33,5 @@ jobs:
         run: npm test
       - name: Typecheck and build
         run: npm run build
+      - name: Verify cartridge HTTP releases
+        run: npm run check:cartridges
