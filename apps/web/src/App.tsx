@@ -19,6 +19,7 @@ import { CreatorPortal } from "./CreatorPortal.tsx";
 import { FundedRaidControls } from "./FundedRaidControls.tsx";
 import { FreePlayAnalytics } from "./FreePlayAnalytics.tsx";
 import { RaidShare } from "./RaidShare.tsx";
+import { GameShare } from "./GameShare.tsx";
 import { shippedSections } from "./shipped.ts";
 import { getGuideTopic, guideTopics, guideFaq, guideDefinitions, type GuideTopic, type GuideTopicId } from "./guideContent.ts";
 
@@ -313,6 +314,7 @@ function GameDetail({ game, raids }: { game: ArcadeGame | undefined; raids: Raid
           <div><span className="mode-icon mode-ranked"><Trophy size={21} /></span><div><strong>Passport Play</strong><small>{game.record?.manifest.playGuide?.ranked ?? "Verified score and a place on the board."}</small></div>{competitive ? <Link href={playHref(game.id, "ranked") + (skipBoards ? `&board=${board}` : twoBoards ? `&level=${level}` : "")} className="mini-action">Start run <ArrowUpRight size={17} /></Link> : <span className="mode-unavailable">Coming with verifier</span>}</div>
           <div><span className="mode-icon mode-raid"><Sparkles size={21} /></span><div><strong>Community Raid</strong><small>{game.record?.manifest.playGuide?.raid ?? "Same challenge, shared standings."}</small></div>{openRaid ? <Link href={`/raids/${encodeURIComponent(openRaid.id)}`} className="mini-action">See raid <ArrowUpRight size={17} /></Link> : <span className="mode-unavailable">No open raid</span>}</div>
         </div>
+        {game.playable && !game.fixture && game.record?.manifest.supportedModes.includes("free") && <GameShare key={game.id} id={game.id} name={game.name} />}
         {!game.playable && <div className="pending-note"><LockKeyhole size={20} /><span>{game.name} needs a reviewed browser cartridge before play opens here.</span></div>}
       </div>
     </div>
