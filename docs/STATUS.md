@@ -2,6 +2,12 @@
 
 Checked November 28, 2026. The live [API health endpoint](https://token-arcade.onrender.com/api/health) reported release `f379a8abcc4622f4b9eb0dc5077e05f48c551ba9`, matching `main` at audit time. Cabinet versions below come from the public [game registry](https://token-arcade.onrender.com/api/games). Later documentation-only commits may change the reported SHA without changing game code.
 
+## November 29 privacy release preparation
+
+Draft [PR #43](https://github.com/droo4you/token-arcade/pull/43) now includes the deployed presentation release at `324fc3a402b164ae95b6321a1dba5df39824681d`. Its combined suite passes 176 tests and the production build. Desktop and 375px browser previews passed eligibility, public notice, account export/request feedback and restart-expiry checks using synthetic identities. A SQLite-native backup of the production database passed isolated recovery on Render; no live account records were changed or exported.
+
+The draft remains **undeployed** pending Privy project access, actual HTTPS/provider sign-in and save-sync validation, and confirmation of the monitored privacy mailbox/daily request queue. The notice distinguishes the app's disabled Free Play analytics from Privy's SDK analytics. [Current checks and recovery procedure](PRIVACY_OPERATIONS.md).
+
 ## November 29 approved presentation releases
 
 The owner approved the Mood Swings before/after views and the Coindle polish, with the correction that the mystery coin sparkline must not display prices. [PR #45](https://github.com/droo4you/token-arcade/pull/45) staged Mood Swings 2.1.0, and [PR #44](https://github.com/droo4you/token-arcade/pull/44) staged Coindle 1.1.1. The promotion selects those versions after separately hosted assets are verified. Use the live registry for the actual selected versions, since active sessions and unsettled events defer migration.
@@ -66,7 +72,7 @@ The owner chose to freeze new arcade features while preparing the job-search cam
 | [#4](https://github.com/droo4you/token-arcade/pull/4) | Replaced by focused fix | Crate trap reproduced and fixed in versioned 1.1.1 via #52. Original branch retains unrelated level, menu and artwork proposals. |
 | [#44](https://github.com/droo4you/token-arcade/pull/44) | Merged, staging verified before promotion | Approved Coindle 1.1.1. Sparkline values removed; old published bundles preserved. |
 | [#45](https://github.com/droo4you/token-arcade/pull/45) | Merged, staging verified before promotion | Approved Mood Swings 2.1.0. Promotion waits for old sessions and events to drain. |
-| [#43](https://github.com/droo4you/token-arcade/pull/43) | Draft, pending validation | Privacy/access controls are not deployed. Browser, HTTPS-cookie and provider operations checks remain open. |
+| [#43](https://github.com/droo4you/token-arcade/pull/43) | Draft, pending validation | Privacy/access controls are not deployed. Preview and isolated recovery checks passed; HTTPS/provider and request-handling checks remain open. |
 
 Forty completed Token Arcade branches were removed in the cleanup. The named backup branches and every branch with unmerged work were retained. Removing a completed branch does not remove its merged history.
 
