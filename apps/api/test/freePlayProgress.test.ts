@@ -8,6 +8,7 @@ import { ArcadeStore } from "../src/store.ts";
 import { createArcadeServer } from "../src/server.ts";
 import { initializeProgress, syncProgress, readProgress } from "../src/freePlayProgress.ts";
 import { progressKeys } from "../../../packages/sdk/src/progress.ts";
+import { jsonRequest } from "./httpClient.ts";
 
 const skip = progressKeys("skip-to-10k")[0];
 const snapshot = (gwei: number, up = 0, rocks = [1]) => ({ [skip]: { gwei, up: { arm: up }, rocks, rock: rocks[0], runs: 1 } });
@@ -64,10 +65,7 @@ test("authenticated progress API isolates accounts, rejects unrelated keys, and 
   const server = createArcadeServer({ store, authSettings: { localDemoMode: true }, staticRoot: "nonexistent-build" });
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`, path = "/api/me/progress/skip-to-10k";
-  const request = async (player?: string, body?: unknown) => {
-    const r = await fetch(origin + path, { method: body ? "POST" : "GET", headers: { ...(player ? { authorization: `Bearer local-demo:${player}` } : {}), "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
-    return { status: r.status, body: await r.json() as any };
-  };
+  const request = (player?: string, body?: unknown) => jsonRequest(origin, path, { demoUser: player, body });
   let scope = "";
   try {
     assert.equal((await request()).status, 401);

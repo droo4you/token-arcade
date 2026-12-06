@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { ArcadeStore } from "../src/store.ts";
 import { createArcadeServer } from "../src/server.ts";
 import { twoPlacesUnlockedCount } from "../../../packages/sdk/src/progress.ts";
+import { jsonRequest } from "./httpClient.ts";
 
 const key = "ta.two-places.two-places.v1";
 test("Two Places unlock count defaults safely and bounds saved progress", () => {
@@ -17,10 +18,7 @@ test("Passport levels follow account-synced campaign unlocks and reject direct l
   const server = createArcadeServer({ store, authSettings: { localDemoMode: true }, staticRoot: "nonexistent-build" });
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const call = async (path: string, player: string, body?: unknown) => {
-    const response = await fetch(origin + path, { method: body ? "POST" : "GET", headers: { authorization: `Bearer local-demo:${player}`, "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
-    return { status: response.status, body: await response.json() as any };
-  };
+  const call = (path: string, player: string, body?: unknown) => jsonRequest(origin, path, { demoUser: player, body });
   const run = (level: number, player = "alice", extra = {}) => call("/api/runs", player, { gameId: "two-places", mode: "ranked", level, ...extra });
   try {
     assert.equal((await run(0)).status, 201);

@@ -1,4 +1,4 @@
-import type { GameRecord, GameRunConfig, GameRunResult, Passport, Raid } from "../../../packages/sdk/src/index";
+import type { GameRecord, GameRunConfig, GameRunResult, Passport, Raid } from "../../../packages/sdk/src/index.ts";
 
 export interface Health {
   ok: boolean;

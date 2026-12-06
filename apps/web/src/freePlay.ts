@@ -1,5 +1,5 @@
-import type { FreePlayLifecycleEvent, GameRunResult } from "../../../packages/sdk/src/index";
-import { api, ApiError, type TokenGetter } from "./api";
+import type { FreePlayLifecycleEvent, GameRunResult } from "../../../packages/sdk/src/index.ts";
+import { api, ApiError, type TokenGetter } from "./api.ts";
 
 let fallbackId: string | undefined;
 function guestId(): string {

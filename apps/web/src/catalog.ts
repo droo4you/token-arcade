@@ -1,4 +1,4 @@
-import type { GameRecord } from "../../../packages/sdk/src/index";
+import type { GameRecord } from "../../../packages/sdk/src/index.ts";
 import { hasClientCartridge } from "./cartridges.ts";
 
 export type ArcadeGame = {

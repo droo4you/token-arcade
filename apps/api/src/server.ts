@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { getAddress, isAddress, verifyMessage, type Address } from "viem";
 import type { CommunityAsset, GameManifest, GameObjective, GameRecord, GameRules, GameRunConfig, GameRunResult, Passport, Raid } from "../../../packages/sdk/src/index.ts";
 import { validateRunResultShape } from "../../../packages/sdk/src/validate.ts";
-import { validFeeSplit } from "../../../packages/sdk/src/platform.ts";
+import { toSlug, validFeeSplit } from "../../../packages/sdk/src/platform.ts";
 import { WARMUP_GAME_ID } from "../../../packages/sdk/src/warmup.ts";
 import { ArcadeAuth, AuthError, type AuthSettings, type Identity } from "./auth.ts";
 import { ArcadeStore, type AcceptedResult, type RunSession } from "./store.ts";
@@ -244,7 +244,7 @@ function raidBlockers(raid: Raid, store: ArcadeStore, adapters: AdapterRegistry)
     if (!game.manifest.supportedModes.includes("raid")) blockers.push("Game does not support Community Raid");
     if (!game.manifest.supportedObjectives.includes(raid.objective)) blockers.push("Game does not support this objective");
     if (game.community && game.community.id !== raid.communityId) blockers.push("Raid Community Asset does not match the game");
-    const conceptId = game.communityConcept?.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const conceptId = game.communityConcept ? toSlug(game.communityConcept.name) : undefined;
     if (!game.community && conceptId && raid.communityId !== conceptId) blockers.push("Raid community does not match the Cabinet association");
     if (!game.community && !conceptId && raid.gameId !== WARMUP_GAME_ID) blockers.push("Game has no associated community");
     if (game.manifest.adapterId === "coindle" && (!isRapidRules(raid.rules) || raid.rules?.format !== RAPID_RULES.format || raid.objective !== "coins_solved")) blockers.push("Coindle raids must use reviewed Rapid Fire rules: coins_solved, 180 seconds and 6 guesses per coin");
@@ -852,7 +852,7 @@ export function createArcadeServer(options: ApiOptions = {}): Server {
         if (body.preparation !== "help" && body.preparation !== "agent") fail(400, "INVALID_INPUT", "Choose help or agent preparation");
         const requestedModes = body.requestedModes;
         if (!Array.isArray(requestedModes) || !requestedModes.length || requestedModes.some(m => !["free", "ranked", "raid"].includes(String(m)))) fail(400, "INVALID_INPUT", "Choose supported play modes");
-        const stem = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 45).replace(/-$/g, "") || "game";
+        const stem = toSlug(name).slice(0, 45).replace(/-$/g, "") || "game";
         const id = previous?.manifest.id ?? stem + "-" + randomUUID().slice(0, 8);
         const now = new Date().toISOString();
         const game: GameRecord = { manifest: { id, name, description: requiredString(body.description, "description", 2000), developer: requiredString(body.developer, "developer", 100), version: "1.0.0", adapterId: id, skeletonId: id, supportedModes: ["free"], supportedObjectives: ["score"], communityOptional: true, minicoinOptional: true },

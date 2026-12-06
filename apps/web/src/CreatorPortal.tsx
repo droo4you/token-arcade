@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowUpRight, BadgeCheck, Code2, Plus, ShieldCheck, Upload, X } from "lucide-react";
-import type { GameManifest, GameMode, GameObjective, GameRecord, GamePlayGuide } from "../../../packages/sdk/src/index";
-import { api, ApiError, messageFor, type GameResponse, type Health, type PassportResponse } from "./api";
-import { useArcadeAuth } from "./auth";
-import { TestnetTokenPanel } from "./TestnetTokenPanel";
+import type { GameManifest, GameMode, GameObjective, GameRecord, GamePlayGuide } from "../../../packages/sdk/src/index.ts";
+import { api, ApiError, messageFor, type GameResponse, type Health, type PassportResponse } from "./api.ts";
+import { useArcadeAuth } from "./auth.tsx";
+import { TestnetTokenPanel } from "./TestnetTokenPanel.tsx";
 
 type Submission = GameRecord & { readiness?: { ready: boolean; blockers: string[] } };
 const objectives: GameObjective[] = ["score", "total_score", "distance", "destruction", "completion_time", "stars", "guesses", "coins_solved"];

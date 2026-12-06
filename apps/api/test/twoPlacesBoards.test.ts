@@ -9,6 +9,7 @@ import { createTwoPlacesBoardsVerifier, twoRules, twoLevelRules, twoRaidRules } 
 import { ArcadeStore } from "../src/store.ts";
 import { AdapterRegistry } from "../src/verifiers.ts";
 import { createArcadeServer } from "../src/server.ts";
+import { jsonRequest } from "./httpClient.ts";
 
 const track = JSON.parse(readFileSync(new URL("./fixtures/twoPlacesLevel1.json", import.meta.url), "utf8")).tracks[0] as number[];
 function config(raid = false): GameRunConfig {
@@ -63,10 +64,7 @@ test("Two Places HTTP boards separate all levels, apply time/apples order, and r
   const server = createArcadeServer({ store, adapters, authSettings: { localDemoMode: true }, staticRoot: "nonexistent-build" });
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const call = async (path: string, player = "alice", body?: unknown) => {
-    const r = await fetch(origin + path, { method: body ? "POST" : "GET", headers: { authorization: `Bearer local-demo:${player}`, "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
-    return { status: r.status, body: await r.json() as any };
-  };
+  const call = (path: string, player = "alice", body?: unknown) => jsonRequest(origin, path, { demoUser: player, body });
   const submit = async (player: string, level: number, score: number, apples: number, raidId?: string, elapsedMs = 1000) => {
     const issued = await call("/api/runs", player, { gameId: "two-places", mode: raidId ? "raid" : "ranked", level, raidId });
     assert.equal(issued.status, 201, JSON.stringify(issued.body));

@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { formatUnits, parseUnits } from "viem";
-import type { GameRecord } from "../../../packages/sdk/src/index";
-import type { TestnetTokenConfig, TestnetTokenLaunch } from "../../../packages/sdk/src/testnet";
-import { api, messageFor } from "./api";
-import { useArcadeAuth } from "./auth";
+import type { GameRecord } from "../../../packages/sdk/src/index.ts";
+import type { TestnetTokenConfig, TestnetTokenLaunch } from "../../../packages/sdk/src/testnet.ts";
+import { api, messageFor } from "./api.ts";
+import { useArcadeAuth } from "./auth.tsx";
 
 type Reply = { config: TestnetTokenConfig; launch: TestnetTokenLaunch | null };
 export function TestnetTokenPanel({ game, review = false }: { game: GameRecord; review?: boolean }) {

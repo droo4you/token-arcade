@@ -1,4 +1,4 @@
-import type { CommunityAsset, Raid } from "./index.ts";
+import type { CommunityAsset, GameRecord, Raid } from "./index.ts";
 
 export interface PlayerWallets {
   playerId: string;
@@ -39,4 +39,14 @@ export interface SettlementAdapter {
 export function validFeeSplit(split: Raid["feeSplitBps"]): boolean {
   return Object.values(split).every((value) => Number.isInteger(value) && value >= 0 && value <= 10_000) &&
     split.prize + split.community + split.treasury === 10_000;
+}
+
+export function toSlug(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+export function gameCommunityId(game?: Pick<GameRecord, "community" | "communityConcept">): string | undefined {
+  if (game?.community?.id) return game.community.id;
+  if (!game?.communityConcept?.name) return undefined;
+  return toSlug(game.communityConcept.name);
 }

@@ -5,6 +5,7 @@ import type { GameRecord, GameRunConfig, GameRunResult } from "../../../packages
 import { createArcadeServer } from "../src/server.ts";
 import { ArcadeStore } from "../src/store.ts";
 import { loadSkrumpeySim, skrumpeySeed } from "../src/skrumpeyVerification.ts";
+import { jsonRequest } from "./httpClient.ts";
 
 test("Skrumpey Slide Passport Play: issued seed -> server replay -> standings; forged and reused results rejected", async () => {
   const store = new ArcadeStore(":memory:", false);
@@ -17,12 +18,7 @@ test("Skrumpey Slide Passport Play: issued seed -> server replay -> standings; f
   const server = createArcadeServer({ store, authSettings: { localDemoMode: true }, staticRoot: "nonexistent-build" });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const request = async (path: string, body?: unknown) => {
-    const response = await fetch(origin + path, { method: body === undefined ? "GET" : "POST",
-      headers: { authorization: "Bearer local-demo:slide-player", ...(body === undefined ? {} : { "content-type": "application/json" }) },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-    return { status: response.status, body: await response.json() as any };
-  };
+  const request = (path: string, body?: unknown) => jsonRequest(origin, path, { demoUser: "slide-player", body });
   try {
     const issued = await request("/api/runs", { gameId: "skrumpey-slide", mode: "ranked" });
     assert.equal(issued.status, 201, JSON.stringify(issued.body));
@@ -41,10 +37,7 @@ test("Skrumpey Slide Passport Play: issued seed -> server replay -> standings; f
     const forged = await request(`/api/runs/${config.runId}/complete`, { ...result, primaryMetric: r.score * 2 });
     assert.equal(forged.status, 400);
     assert.equal(forged.body.error.code, "UNVERIFIED_RESULT");
-    const adminPatch = async (body: unknown) => {
-      const response = await fetch(origin + "/api/admin/games/skrumpey-slide", { method: "PATCH", headers: { authorization: "Bearer local-demo:admin", "content-type": "application/json" }, body: JSON.stringify(body) });
-      return { status: response.status, body: await response.json() as any };
-    };
+    const adminPatch = (body: unknown) => jsonRequest(origin, "/api/admin/games/skrumpey-slide", { method: "PATCH", demoUser: "admin", body });
     assert.equal((await adminPatch({ status: "paused" })).status, 200);
     assert.equal((await request("/api/runs", { gameId: "skrumpey-slide", mode: "ranked" })).status, 404, "paused game issues no new runs");
     const blockedUpdate = await adminPatch({ manifest: { ...store.getGame("skrumpey-slide")!.manifest, version: "1.4.0" } });

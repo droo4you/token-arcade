@@ -1,26 +1,27 @@
 import { accountProgress } from "./accountProgress.ts";
 import { runDiagnostics, recordSubmissionFailure } from "./runDiagnostics.ts";
 import { progressKeys } from "../../../packages/sdk/src/progress.ts";
+import { gameCommunityId } from "../../../packages/sdk/src/platform.ts";
 import { nextAttemptHref } from "./playNavigation.ts";
 import { useTwoPlacesUnlocks } from "./useTwoPlacesUnlocks.ts";
 import { useRaidAttemptStatus } from "./useRaidAttemptStatus.ts";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { formatEther } from "viem";
 import { ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, ChevronDown, ChevronRight, CircleHelp, Clock3, Gamepad2, LockKeyhole, Menu, Moon, Play, Plus, RotateCcw, Settings2, ShieldCheck, Sparkles, Sun, Ticket, Trophy, UserRound, X } from "lucide-react";
-import type { CommunityAsset, GameManifest, GameRecord, GameRunConfig, GameRunResult, Passport, Raid } from "../../../packages/sdk/src/index";
-import { CartridgeHost } from "../../../packages/sdk/src/host";
-import { api, ApiError, messageFor, type CompleteResponse, type GameResponse, type GamesResponse, type Health, type LeaderboardEntry, type LeaderboardResponse, type PassportResponse, type RaidResponse, type RaidsResponse, type RunResponse } from "./api";
-import { useArcadeAuth } from "./auth";
-import { recordFreePlay, recordFreePlayLifecycle } from "./freePlay";
-import { createClientCartridge, hasClientCartridge } from "./cartridges";
-import { gameHref, getCatalog, getGame, playHref, type ArcadeGame } from "./catalog";
-import { CreatorPortal } from "./CreatorPortal";
-import { FundedRaidControls } from "./FundedRaidControls";
-import { FreePlayAnalytics } from "./FreePlayAnalytics";
-import { RaidShare } from "./RaidShare";
-import { GameShare } from "./GameShare";
-import { shippedSections } from "./shipped";
-import { getGuideTopic, guideTopics, guideFaq, guideDefinitions, type GuideTopic, type GuideTopicId } from "./guideContent";
+import type { CommunityAsset, GameManifest, GameRecord, GameRunConfig, GameRunResult, Passport, Raid } from "../../../packages/sdk/src/index.ts";
+import { CartridgeHost } from "../../../packages/sdk/src/host.ts";
+import { api, ApiError, messageFor, type CompleteResponse, type GameResponse, type GamesResponse, type Health, type LeaderboardEntry, type LeaderboardResponse, type PassportResponse, type RaidResponse, type RaidsResponse, type RunResponse } from "./api.ts";
+import { useArcadeAuth } from "./auth.tsx";
+import { recordFreePlay, recordFreePlayLifecycle } from "./freePlay.ts";
+import { createClientCartridge, hasClientCartridge } from "./cartridges.ts";
+import { gameHref, getCatalog, getGame, playHref, type ArcadeGame } from "./catalog.ts";
+import { CreatorPortal } from "./CreatorPortal.tsx";
+import { FundedRaidControls } from "./FundedRaidControls.tsx";
+import { FreePlayAnalytics } from "./FreePlayAnalytics.tsx";
+import { RaidShare } from "./RaidShare.tsx";
+import { GameShare } from "./GameShare.tsx";
+import { shippedSections } from "./shipped.ts";
+import { getGuideTopic, guideTopics, guideFaq, guideDefinitions, type GuideTopic, type GuideTopicId } from "./guideContent.ts";
 
 const brandLine = "The Internet Is Fun.";
 
@@ -931,7 +932,7 @@ function LaunchConsole({ health, refresh }: { health: Health | null; refresh: ()
   useEffect(() => {
     if (selectedRaidGame || !raidGames.length) return;
     const first = raidGames[0];
-    setRaidDraft((prior) => ({ ...prior, gameId: first.manifest.id, objective: first.manifest.supportedObjectives[0] ?? "score", communityId: first.community?.id ?? first.communityConcept?.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") ?? "" }));
+    setRaidDraft((prior) => ({ ...prior, gameId: first.manifest.id, objective: first.manifest.supportedObjectives[0] ?? "score", communityId: gameCommunityId(first) ?? "" }));
   }, [games]);
   const load = useCallback(async () => {
     if (!auth.authenticated) return;
@@ -981,7 +982,7 @@ function LaunchConsole({ health, refresh }: { health: Health | null; refresh: ()
            <p className="console-hint">Create a free raid for a cabinet with a reviewed verifier. Prize custody and any economy require the separate protocol pass.</p>
           <form className="console-form" onSubmit={createRaid}>
             <label>Raid name<input value={raidDraft.name} onChange={(e) => setRaidDraft({ ...raidDraft, name: e.target.value })} placeholder="Weekend warmup" required /></label>
-             <div className="form-row"><label>Game<select value={raidDraft.gameId} onChange={(event) => { const next = raidGames.find((game) => game.manifest.id === event.target.value); setRaidDraft({ ...raidDraft, gameId: event.target.value, objective: next?.manifest.adapterId === "two-places-v2" ? "score" : next?.manifest.supportedObjectives[0] ?? "score", communityId: next?.community?.id ?? next?.communityConcept?.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") ?? "" }); }} required><option value="" disabled>Select a published game</option>{raidGames.map((game) => <option value={game.manifest.id} key={game.manifest.id}>{game.manifest.name}</option>)}</select></label><label>Community ID<input value={raidDraft.communityId} onChange={(e) => setRaidDraft({ ...raidDraft, communityId: e.target.value })} required /></label></div>
+             <div className="form-row"><label>Game<select value={raidDraft.gameId} onChange={(event) => { const next = raidGames.find((game) => game.manifest.id === event.target.value); setRaidDraft({ ...raidDraft, gameId: event.target.value, objective: next?.manifest.adapterId === "two-places-v2" ? "score" : next?.manifest.supportedObjectives[0] ?? "score", communityId: gameCommunityId(next) ?? "" }); }} required><option value="" disabled>Select a published game</option>{raidGames.map((game) => <option value={game.manifest.id} key={game.manifest.id}>{game.manifest.name}</option>)}</select></label><label>Community ID<input value={raidDraft.communityId} onChange={(e) => setRaidDraft({ ...raidDraft, communityId: e.target.value })} required /></label></div>
              <label>Objective<select value={raidDraft.objective} onChange={(event) => setRaidDraft({ ...raidDraft, objective: event.target.value })} required>{(selectedRaidGame?.manifest.adapterId === "two-places-v2" ? ["score"] : selectedRaidGame?.manifest.supportedObjectives)?.map((objective) => <option key={objective} value={objective}>{objective.replaceAll("_", " ")}</option>)}</select></label>
             <div className="form-row"><label>Opens at<input type="datetime-local" value={raidDraft.startsAt} onChange={(e) => setRaidDraft({ ...raidDraft, startsAt: e.target.value })} required /></label><label>Closes at<input type="datetime-local" value={raidDraft.endsAt} onChange={(e) => setRaidDraft({ ...raidDraft, endsAt: e.target.value })} required /></label></div>
             <label>Game rules (JSON)<textarea value={raidDraft.rules} onChange={(e) => setRaidDraft({ ...raidDraft, rules: e.target.value })} /><small>Server defaults apply when omitted. Two Places 1.1 raids use score and a server-shuffled order; legacy 1.0 raids require three distinct levels.</small></label>

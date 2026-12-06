@@ -11,6 +11,7 @@ import { createArcadeServer } from "../src/server.ts";
 import { ArcadeStore } from "../src/store.ts";
 import { AdapterRegistry } from "../src/verifiers.ts";
 import { arcadeWalletFromUser } from "../src/auth.ts";
+import { jsonRequest } from "./httpClient.ts";
 
 const store = new ArcadeStore(":memory:", true);
 const server = createArcadeServer({ store, authSettings: { localDemoMode: true }, staticRoot: "nonexistent-build" });
@@ -115,15 +116,7 @@ after(async () => {
 });
 
 async function api(path: string, options: { method?: string; auth?: string; body?: unknown } = {}) {
-  const response = await fetch(base + path, {
-    method: options.method ?? "GET",
-    headers: {
-      ...(options.auth ? { authorization: `Bearer local-demo:${options.auth}` } : {}),
-      ...(options.body !== undefined ? { "content-type": "application/json" } : {}),
-    },
-    ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
-  });
-  return { status: response.status, body: await response.json() as any };
+  return jsonRequest(base, path, { method: options.method ?? "GET", demoUser: options.auth, body: options.body });
 }
 
 function resultFor(run: GameRunConfig, score = 1_200): GameRunResult {
@@ -294,10 +287,7 @@ test("closing waits for an admitted verification before freezing standings", asy
   const local = createArcadeServer({ store: isolated, adapters, authSettings: { localDemoMode: true }, staticRoot: "nonexistent-build" });
   await new Promise<void>(resolve => local.listen(0, "127.0.0.1", resolve));
   const address = `http://127.0.0.1:${(local.address() as AddressInfo).port}`;
-  const call = async (path: string, body?: unknown) => {
-    const response = await fetch(address + path, { method: body ? "POST" : "GET", headers: { authorization: "Bearer local-demo:boundary", "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
-    return { status: response.status, body: await response.json() as any };
-  };
+  const call = (path: string, body?: unknown) => jsonRequest(address, path, { demoUser: "boundary", body });
   try {
     const run = (await call("/api/runs", { gameId: WARMUP_GAME_ID, mode: "raid", raidId: "warmup-test-raid" })).body.run;
     await new Promise(resolve => setTimeout(resolve, 1050));
@@ -408,10 +398,8 @@ test("ranked standings and Passport bests separate objectives and game versions"
   const isolatedServer = createArcadeServer({ store: isolatedStore, adapters, authSettings: { localDemoMode: true }, staticRoot: "nonexistent-build" });
   await new Promise<void>((resolve) => isolatedServer.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${(isolatedServer.address() as AddressInfo).port}`;
-  const call = async (path: string, method = "GET", body?: unknown) => {
-    const response = await fetch(origin + path, { method, headers: { authorization: "Bearer local-demo:tester", ...(body ? { "content-type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
-    return await response.json() as any;
-  };
+  const call = async (path: string, method = "GET", body?: unknown) =>
+    (await jsonRequest(origin, path, { method, demoUser: "tester", body })).body;
   try {
     const firstRun = (await call("/api/runs", "POST", { gameId: id, mode: "ranked" })).run as GameRunConfig;
     assert.equal(firstRun.objective, "score");
@@ -456,10 +444,7 @@ test("verifier receives issued rules even when the browser submits different rul
   const isolatedServer = createArcadeServer({ store: isolatedStore, adapters, authSettings: { localDemoMode: true }, staticRoot: "nonexistent-build" });
   await new Promise<void>((resolve) => isolatedServer.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${(isolatedServer.address() as AddressInfo).port}`;
-  const call = async (path: string, body: unknown) => {
-    const response = await fetch(origin + path, { method: "POST", headers: { authorization: "Bearer local-demo:player", "content-type": "application/json" }, body: JSON.stringify(body) });
-    return { status: response.status, body: await response.json() as any };
-  };
+  const call = (path: string, body: unknown) => jsonRequest(origin, path, { method: "POST", demoUser: "player", body });
   try {
     const issued = await call("/api/runs", { gameId: id, mode: "ranked" });
     assert.equal(issued.status, 201);
@@ -526,7 +511,7 @@ test("built web files and SPA routes are served from the API origin", async () =
     const origin = `http://127.0.0.1:${(staticServer.address() as AddressInfo).port}`;
     assert.match(await (await fetch(origin + "/")).text(), /arcade test/);
     assert.match(await (await fetch(origin + "/games/unknown-cabinet")).text(), /arcade test/);
-    assert.equal((await (await fetch(origin + "/api/games")).json() as any).games.length, 4);
+    assert.equal((await jsonRequest<{ games: unknown[] }>(origin, "/api/games")).body.games.length, 4);
   } finally {
     await new Promise<void>((resolve) => staticServer.close(() => resolve()));
     staticStore.close();
@@ -603,10 +588,7 @@ test("shared Skeleton verifier keeps independent Cabinet scores and lets issued 
   const isolatedServer = createArcadeServer({ store: isolatedStore, adapters, authSettings: { localDemoMode: true }, staticRoot: "nonexistent-build" });
   await new Promise<void>((resolve) => isolatedServer.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${(isolatedServer.address() as AddressInfo).port}`;
-  const call = async (path: string, body?: unknown) => {
-    const response = await fetch(origin + path, { method: body ? "POST" : "GET", headers: { authorization: "Bearer local-demo:player", ...(body ? { "content-type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
-    return { status: response.status, body: await response.json() as any };
-  };
+  const call = (path: string, body?: unknown) => jsonRequest(origin, path, { demoUser: "player", body });
   try {
     for (const [id, score] of [["cabinet-a", 11], ["cabinet-b", 22]] as const) {
       const run = (await call("/api/runs", { gameId: id, mode: "ranked" })).body.run;
@@ -632,10 +614,7 @@ test("Two Places standings prioritize apples before time and require three autho
   const isolatedServer = createArcadeServer({ store: isolatedStore, adapters, authSettings: { localDemoMode: true }, staticRoot: "nonexistent-build" });
   await new Promise<void>((resolve) => isolatedServer.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${(isolatedServer.address() as AddressInfo).port}`;
-  const call = async (path: string, player: string, body?: unknown) => {
-    const response = await fetch(origin + path, { method: body ? "POST" : "GET", headers: { authorization: `Bearer local-demo:${player}`, ...(body ? { "content-type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
-    return { status: response.status, body: await response.json() as any };
-  };
+  const call = (path: string, player: string, body?: unknown) => jsonRequest(origin, path, { demoUser: player, body });
   try {
     for (const [player, time, apples] of [["alice", 100, 1], ["alice", 300, 3], ["bob", 200, 3], ["charlie", 50, 2]] as const) {
       const run = (await call("/api/runs", player, { gameId: "two-places", mode: "ranked" })).body.run;
