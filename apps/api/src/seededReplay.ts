@@ -34,34 +34,48 @@ export interface SeededReplaySpec<Proof> {
   budgetMs?: number;
 }
 
-const reject = (reason: string): Verdict => ({ valid: false, reason });
+export const REPLAY_TIMING_SLOP_MS = 2_000;
+
+export const rejectReplay = (reason: string): Verdict => ({ valid: false, reason });
+
+/** Rejects replays whose simulated duration exceeds the issued session wall-clock time. */
+export function replayDurationPlausible(
+  config: Pick<GameRunConfig, "startedAt">,
+  result: Pick<GameRunResult, "finishedAt">,
+  simulatedMs: number,
+  now = Date.now(),
+): boolean {
+  const startedAt = Date.parse(config.startedAt);
+  const finishedAt = Date.parse(result.finishedAt);
+  return finishedAt - startedAt + REPLAY_TIMING_SLOP_MS >= simulatedMs &&
+    now - startedAt + REPLAY_TIMING_SLOP_MS >= simulatedMs;
+}
 
 export function createSeededReplayVerifier<Proof>(gameId: string, spec: SeededReplaySpec<Proof>): GameVerifier {
   return {
     gameId,
     async verify(config: GameRunConfig, result: GameRunResult): Promise<Verdict> {
       if (config.gameVersion !== spec.gameVersion || !config.seed || result.result !== "completed" ||
-          !spec.objectives.includes(result.objective)) return reject(`This session cannot score a ${spec.label} run`);
+          !spec.objectives.includes(result.objective)) return rejectReplay(`This session cannot score a ${spec.label} run`);
       const ruleProblem = spec.checkRules?.(config);
-      if (ruleProblem) return reject(ruleProblem);
+      if (ruleProblem) return rejectReplay(ruleProblem);
       const decoded = spec.decodeProof(result.proof);
-      if (typeof decoded === "string") return reject(decoded);
-      if (decoded.seed !== spec.deriveSeed(config.seed)) return reject(`${spec.label} replay was not played on the issued seed`);
+      if (typeof decoded === "string") return rejectReplay(decoded);
+      if (decoded.seed !== spec.deriveSeed(config.seed)) return rejectReplay(`${spec.label} replay was not played on the issued seed`);
       let outcome: ReplayOutcome | string;
       try { outcome = spec.simulate(decoded.seed, decoded.proof, Date.now() + (spec.budgetMs ?? 5_000)); }
-      catch { return reject(`${spec.label} replay could not be simulated`); }
-      if (typeof outcome === "string") return reject(outcome);
-      if (!outcome.finished) return reject(`${spec.label} replay ended before the run was over`);
-      if (outcome.ticks < 1 || outcome.ticks > spec.maxTicks) return reject(`${spec.label} replay length is out of range`);
-      if (result.primaryMetric !== outcome.score) return reject(`${spec.label} score does not match the replay`);
+      catch { return rejectReplay(`${spec.label} replay could not be simulated`); }
+      if (typeof outcome === "string") return rejectReplay(outcome);
+      if (!outcome.finished) return rejectReplay(`${spec.label} replay ended before the run was over`);
+      if (outcome.ticks < 1 || outcome.ticks > spec.maxTicks) return rejectReplay(`${spec.label} replay length is out of range`);
+      if (result.primaryMetric !== outcome.score) return rejectReplay(`${spec.label} score does not match the replay`);
       const secondary = result.secondaryMetrics ?? {};
       for (const key of spec.checkedSecondary) {
-        if (secondary[key] !== outcome.secondary[key]) return reject(`${spec.label} run details do not match the replay (${key})`);
+        if (secondary[key] !== outcome.secondary[key]) return rejectReplay(`${spec.label} run details do not match the replay (${key})`);
       }
       const simulatedMs = outcome.ticks * spec.tickMs;
-      if (Date.parse(result.finishedAt) - Date.parse(config.startedAt) + 2_000 < simulatedMs ||
-          Date.now() - Date.parse(config.startedAt) + 2_000 < simulatedMs) {
-        return reject("Replay duration exceeds the issued session time");
+      if (!replayDurationPlausible(config, result, simulatedMs)) {
+        return rejectReplay("Replay duration exceeds the issued session time");
       }
       return { valid: true };
     },
