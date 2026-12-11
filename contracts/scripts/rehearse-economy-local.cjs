@@ -13,8 +13,7 @@ process.env.LOCALAPPDATA ??= path.resolve(__dirname, "../.data/localappdata");
 const C = require("./lib/economy-common.cjs");
 const { ethers } = C;
 const PORT = process.env.REHEARSAL_PORT || "8645";
-// Hardhat's well-known account #0 (public test key, local only).
-const PK = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
+const PK = require("../../scripts/anvil-dev-account.cjs");
 
 function run(cmd, args, env) {
   return new Promise((res, rej) => {

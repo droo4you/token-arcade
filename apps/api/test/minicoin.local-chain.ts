@@ -20,7 +20,7 @@ process.chdir(contractsRoot);
 const requireContracts = createRequire(join(contractsRoot, "package.json"));
 const hre = requireContracts("hardhat");
 const { compileContracts } = requireContracts("./scripts/compile.cjs");
-const localPrivateKey = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
+const localPrivateKey = createRequire(import.meta.url)("../../../scripts/anvil-dev-account.cjs") as `0x${string}`;
 const gameId = "emonad-cabinet";
 const appId = "privy-local-chain-test-app";
 const founderId = "did:privy:local-chain-founder";
