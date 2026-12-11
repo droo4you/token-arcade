@@ -6,7 +6,7 @@ export interface JsonRequestOptions {
   headers?: Record<string, string>;
 }
 
-/** Shared JSON HTTP helper for API tests; avoids copy-pasting fetch + `as any` wrappers. */
+/** Shared JSON helper for API tests. Callers omit the type argument, so the default below is the one allowed escape. */
 export async function jsonRequest<T = any>(
   origin: string,
   path: string,
