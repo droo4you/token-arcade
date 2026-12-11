@@ -25,6 +25,8 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             cartridges/coindle/package-lock.json
+      - name: Check docs for private paths and LAN addresses
+        run: node --experimental-strip-types scripts/check-doc-privacy.ts
       - name: Install application dependencies
         run: npm ci
       - name: Install Coindle cartridge dependencies

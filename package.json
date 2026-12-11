@@ -15,6 +15,7 @@
     "setup:cartridges": "npm ci --prefix cartridges/coindle",
     "build:cartridges": "vite build --config cartridges/coindle/arcade.vite.config.ts",
     "check:cartridges": "node scripts/check-cartridge-http.mjs",
+    "check:docs": "node --experimental-strip-types scripts/check-doc-privacy.ts",
     "dev:cartridges": "node --env-file-if-exists=.env scripts/cartridges.mjs",
     "test": "node --experimental-sqlite --experimental-strip-types scripts/run-tests.mjs",
     "test:testnet-launch": "node --experimental-sqlite --experimental-strip-types apps/api/test/testnet-launch.local-chain.ts",

@@ -8,7 +8,7 @@ User approved the feel of the deeper opening valley. Current preview also includ
 
 All three skrumpeyTouch tests pass: swipe/tap separation, independent Jump/Dive pointers, and cancelled/unrelated pointer handling. Physical-phone layout, rotation, audio and gameplay feel still require a human test.
 
-Phone preview served on this machine's Ethernet LAN address: http://192.168.86.250:8798/preview/?seed=1800810676 (same Wi-Fi required; host firewall/VPN may affect reachability). HTTP checks for the page, sim and touch script returned 200 from this machine; phone reachability is not yet confirmed. Alternate tested seeds: 2703856213, 2687078594, 2670300975. Start LAN server with PREVIEW_HOST and PREVIEW_PORT environment variables using scripts/preview-skrumpey-flow.mjs. No production deployment performed.
+Phone preview served on a LAN address: http://<your-lan-ip>:8798/preview/?seed=1800810676 (same Wi-Fi required; host firewall/VPN may affect reachability). HTTP checks for the page, sim and touch script returned 200 from this machine; phone reachability is not yet confirmed. Alternate tested seeds: 2703856213, 2687078594, 2670300975. Start LAN server with PREVIEW_HOST and PREVIEW_PORT environment variables using scripts/preview-skrumpey-flow.mjs. No production deployment performed.
 
 ## Reproduction
 
