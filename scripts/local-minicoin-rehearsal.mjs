@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import hardhatDevKey from "./anvil-dev-account.cjs";
 
 // This runner intentionally uses only Hardhat's well-known, disposable local chain.
 // It does not deploy the v0.2.2 MiniCoin pool, hook, liquidity, or strategies.
@@ -12,7 +13,6 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const contractsRoot = join(root, "contracts");
 const sourceDb = join(root, "apps", "api", "data", "arcade.sqlite");
 const rehearsalDir = join(root, "apps", "api", "data", "minicoin-rehearsals");
-const hardhatDevKey = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
 const appPorts = [5173, 8787, 8788];
 const children = [];
 let stopping = false;
